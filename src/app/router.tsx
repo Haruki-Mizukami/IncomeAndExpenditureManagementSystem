@@ -1,13 +1,15 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { LoginPage, RegisterPage } from '@/features/auth/pages/AuthForm'
-import { CalendarPage } from '@/features/transactions/pages/CalendarPage'
+import { CalendarPage } from '@/features/entries/pages/CalendarPage'
+import { ItemsPage } from '@/features/items/pages/ItemsPage'
+import { SharedPage } from '@/features/shared/pages/SharedPage'
 import { DiscordLinkPage } from '@/features/discord/pages/DiscordLinkPage'
 import { AppLayout } from './AppLayout'
 import { ProtectedRoute } from './ProtectedRoute'
 
 /**
  * 公開: /login, /register
- * 保護: /calendar（?month=YYYY-MM）, /discord
+ * 保護: /calendar（?month=YYYY-MM）, /shared（?month=YYYY-MM）, /items, /discord
  */
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -22,6 +24,8 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/calendar" replace /> },
       { path: 'calendar', element: <CalendarPage /> },
+      { path: 'shared', element: <SharedPage /> },
+      { path: 'items', element: <ItemsPage /> },
       { path: 'discord', element: <DiscordLinkPage /> },
       { path: '*', element: <Navigate to="/calendar" replace /> },
     ],

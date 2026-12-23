@@ -3,6 +3,8 @@ export type User = {
   name: string
   email: string
   discordLinked: boolean
+  /** 「みんなの収支」で他のユーザーに公開するか */
+  shareEnabled: boolean
   createdAt: string
 }
 

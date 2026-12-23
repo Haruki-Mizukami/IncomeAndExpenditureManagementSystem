@@ -5,12 +5,13 @@ import { useAuthStore } from '@/features/auth/store/authStore'
 import { discordService, type LinkCode } from '../services/discordService'
 
 const COMMANDS: [string, string][] = [
-  ['/expense amount:1200 category:食費 memo:ランチ', '支出を記録（date 省略で今日）'],
-  ['/income amount:250000 category:給与', '収入を記録'],
+  ['/record item:A店 spent:10000 recovered:25000', '記録（項目は候補から選ぶか自由入力、date 省略で今日）'],
+  ['/item add name:A店', 'よく使う項目を登録（/item list, /item remove もあり）'],
   ['/calendar', '今月のカレンダーを表示'],
-  ['/summary month:2026-12', '月のサマリーとカテゴリ内訳'],
+  ['/summary month:2026-12', '月の収支と項目別の内訳'],
   ['/day date:2026-12-24', '指定日の明細'],
   ['/undo', '最後に記録したものを取り消し'],
+  ['/total', '公開中の全員の収支を合算（user1〜user5 でメンバー指定も可）'],
 ]
 
 /** Discord 連携: ワンタイムコードを発行し、Discord で /link を実行してもらう */
@@ -106,7 +107,9 @@ export const DiscordLinkPage = () => {
 
       <Card>
         <h2 className="mb-2 font-semibold">Discord で使えるコマンド</h2>
-        <p className="mb-3 text-sm text-slate-500">返信はコマンドを実行した本人にだけ表示されます。</p>
+        <p className="mb-3 text-sm text-slate-500">
+          記録・カレンダー・サマリーの返信はチャンネルの全員に表示されます（連携や項目登録の返信、エラーは本人にだけ表示）。
+        </p>
         <dl className="space-y-2 text-sm">
           {COMMANDS.map(([cmd, desc]) => (
             <div key={cmd}>

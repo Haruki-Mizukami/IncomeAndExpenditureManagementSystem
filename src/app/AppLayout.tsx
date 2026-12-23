@@ -1,6 +1,8 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/features/auth/store/authStore'
-import { useTransactionsStore } from '@/features/transactions/store/transactionsStore'
+import { useEntriesStore } from '@/features/entries/store/entriesStore'
+import { useItemsStore } from '@/features/items/store/itemsStore'
+import { useSharedStore } from '@/features/shared/store/sharedStore'
 import { Button } from '@/shared/components'
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -9,11 +11,16 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 export const AppLayout = () => {
   const navigate = useNavigate()
   const { user, logout } = useAuthStore()
-  const resetTransactions = useTransactionsStore((s) => s.reset)
+  const resetEntries = useEntriesStore((s) => s.reset)
+  const resetItems = useItemsStore((s) => s.reset)
+  const resetShared = useSharedStore((s) => s.reset)
 
   const handleLogout = () => {
     logout()
-    resetTransactions() // 別ユーザーでログインし直したときに前のデータを見せない
+    // 別ユーザーでログインし直したときに前のデータを見せない
+    resetEntries()
+    resetItems()
+    resetShared()
     navigate('/login', { replace: true })
   }
 
@@ -22,9 +29,15 @@ export const AppLayout = () => {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2">
           <span className="mr-2 font-bold">収支管理</span>
-          <nav className="flex gap-1">
+          <nav className="flex flex-wrap gap-1">
             <NavLink to="/calendar" className={navClass}>
               カレンダー
+            </NavLink>
+            <NavLink to="/shared" className={navClass}>
+              みんなの収支
+            </NavLink>
+            <NavLink to="/items" className={navClass}>
+              項目
             </NavLink>
             <NavLink to="/discord" className={navClass}>
               Discord 連携

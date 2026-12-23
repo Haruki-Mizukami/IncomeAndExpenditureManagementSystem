@@ -64,91 +64,121 @@ describe('auth', () => {
     assert.equal(bad.body.error.code, 'INVALID_CREDENTIALS')
   })
 
-  it('requires a token for transactions', async () => {
-    const res = await request('GET', '/api/transactions?month=2026-12')
-    assert.equal(res.status, 401)
+  it('requires a token', async () => {
+    assert.equal((await request('GET', '/api/entries?month=2026-12')).status, 401)
+    assert.equal((await request('GET', '/api/items')).status, 401)
   })
 })
 
-describe('transactions', () => {
+describe('entries', () => {
   it('creates, lists, summarizes, updates and deletes', async () => {
     const token = await register('alice@example.com')
-    const salary = await request('POST', '/api/transactions', {
+    const first = await request('POST', '/api/entries', {
       token,
-      body: { type: 'income', amount: 300000, category: '給与', date: '2026-12-25' },
+      body: { item: 'A店', spent: 10000, recovered: 25000, date: '2026-12-01' },
     })
-    assert.equal(salary.status, 201)
-    const lunch = await request('POST', '/api/transactions', {
+    assert.equal(first.status, 201)
+    assert.equal(first.body.balance, 15000)
+    await request('POST', '/api/entries', {
       token,
-      body: { type: 'expense', amount: 1200, category: '食費', memo: 'ランチ', date: '2026-12-01' },
+      body: { item: 'B店', spent: 8000, recovered: 0, memo: '負け', date: '2026-12-01' },
     })
-    await request('POST', '/api/transactions', {
+    await request('POST', '/api/entries', {
       token,
-      body: { type: 'expense', amount: 800, category: '食費', date: '2026-12-01' },
+      body: { item: 'A店', spent: 5000, date: '2026-12-10' },
     })
-    await request('POST', '/api/transactions', {
+    await request('POST', '/api/entries', {
       token,
-      body: { type: 'expense', amount: 999, category: '食費', date: '2027-01-01' },
+      body: { item: 'A店', spent: 999, recovered: 0, date: '2027-01-01' },
     })
 
-    const list = await request('GET', '/api/transactions?month=2026-12', { token })
+    const list = await request('GET', '/api/entries?month=2026-12', { token })
     assert.equal(list.body.length, 3)
-    assert.equal(list.body[0].date, '2026-12-01')
 
-    const summary = await request('GET', '/api/transactions/summary?month=2026-12', { token })
+    const summary = await request('GET', '/api/entries/summary?month=2026-12', { token })
     assert.deepEqual(
-      { income: summary.body.income, expense: summary.body.expense, balance: summary.body.balance },
-      { income: 300000, expense: 2000, balance: 298000 },
+      { spent: summary.body.spent, recovered: summary.body.recovered, balance: summary.body.balance },
+      { spent: 23000, recovered: 25000, balance: 2000 },
     )
-    assert.deepEqual(summary.body.daily['2026-12-01'], { income: 0, expense: 2000 })
-    assert.deepEqual(summary.body.byCategory[0], { type: 'income', category: '給与', total: 300000 })
+    assert.deepEqual(summary.body.daily['2026-12-01'], { spent: 18000, recovered: 25000, balance: 7000 })
+    assert.deepEqual(summary.body.byItem[0], { item: 'A店', count: 2, spent: 15000, recovered: 25000, balance: 10000 })
 
-    const updated = await request('PUT', `/api/transactions/${lunch.body.id}`, {
+    const updated = await request('PUT', `/api/entries/${first.body.id}`, {
       token,
-      body: { type: 'expense', amount: 1500, category: '交際費', memo: '', date: '2026-12-02' },
+      body: { item: 'C店', spent: 3000, recovered: 1000, memo: '', date: '2026-12-02' },
     })
-    assert.equal(updated.body.amount, 1500)
+    assert.equal(updated.body.balance, -2000)
     assert.equal(updated.body.date, '2026-12-02')
 
-    const del = await request('DELETE', `/api/transactions/${salary.body.id}`, { token })
+    const del = await request('DELETE', `/api/entries/${first.body.id}`, { token })
     assert.equal(del.status, 204)
-    const after = await request('GET', '/api/transactions/summary?month=2026-12', { token })
-    assert.equal(after.body.income, 0)
+    const afterDelete = await request('GET', '/api/entries/summary?month=2026-12', { token })
+    assert.equal(afterDelete.body.recovered, 0)
   })
 
   it('validates input', async () => {
     const token = await register('alice@example.com')
     for (const body of [
-      { type: 'other', amount: 1, category: 'x', date: '2026-12-01' },
-      { type: 'expense', amount: 0, category: 'x', date: '2026-12-01' },
-      { type: 'expense', amount: 1.5, category: 'x', date: '2026-12-01' },
-      { type: 'expense', amount: 1, category: '', date: '2026-12-01' },
-      { type: 'expense', amount: 1, category: 'x', date: '2026-02-30' },
+      { item: '', spent: 1, recovered: 0, date: '2026-12-01' },
+      { item: 'x', spent: 0, recovered: 0, date: '2026-12-01' },
+      { item: 'x', spent: -1, recovered: 10, date: '2026-12-01' },
+      { item: 'x', spent: 1.5, recovered: 0, date: '2026-12-01' },
+      { item: 'x'.repeat(31), spent: 1, recovered: 0, date: '2026-12-01' },
+      { item: 'x', spent: 1, recovered: 0, date: '2026-02-30' },
     ]) {
-      const res = await request('POST', '/api/transactions', { token, body })
+      const res = await request('POST', '/api/entries', { token, body })
       assert.equal(res.status, 400, JSON.stringify(body))
     }
-    const badMonth = await request('GET', '/api/transactions?month=2026-13', { token })
+    const badMonth = await request('GET', '/api/entries?month=2026-13', { token })
     assert.equal(badMonth.status, 400)
   })
 
   it('isolates data between users', async () => {
     const alice = await register('alice@example.com')
     const bob = await register('bob@example.com')
-    const tx = await request('POST', '/api/transactions', {
+    const entry = await request('POST', '/api/entries', {
       token: alice,
-      body: { type: 'expense', amount: 500, category: '食費', date: '2026-12-01' },
+      body: { item: 'A店', spent: 500, recovered: 0, date: '2026-12-01' },
     })
 
-    const bobList = await request('GET', '/api/transactions?month=2026-12', { token: bob })
-    assert.deepEqual(bobList.body, [])
-    const bobUpdate = await request('PUT', `/api/transactions/${tx.body.id}`, {
+    assert.deepEqual((await request('GET', '/api/entries?month=2026-12', { token: bob })).body, [])
+    const bobUpdate = await request('PUT', `/api/entries/${entry.body.id}`, {
       token: bob,
-      body: { type: 'expense', amount: 1, category: '食費', date: '2026-12-01' },
+      body: { item: 'x', spent: 1, recovered: 0, date: '2026-12-01' },
     })
     assert.equal(bobUpdate.status, 404)
-    const bobDelete = await request('DELETE', `/api/transactions/${tx.body.id}`, { token: bob })
-    assert.equal(bobDelete.status, 404)
+    assert.equal((await request('DELETE', `/api/entries/${entry.body.id}`, { token: bob })).status, 404)
+  })
+})
+
+describe('items', () => {
+  it('registers items per user, ordered by usage', async () => {
+    const alice = await register('alice@example.com')
+    const bob = await register('bob@example.com')
+
+    const a = await request('POST', '/api/items', { token: alice, body: { name: ' A店 ' } })
+    assert.equal(a.status, 201)
+    assert.equal(a.body.name, 'A店')
+    await request('POST', '/api/items', { token: alice, body: { name: 'B店' } })
+    const dup = await request('POST', '/api/items', { token: alice, body: { name: 'A店' } })
+    assert.equal(dup.status, 409)
+
+    await request('POST', '/api/entries', {
+      token: alice,
+      body: { item: 'B店', spent: 100, recovered: 0, date: '2026-12-01' },
+    })
+    const list = await request('GET', '/api/items', { token: alice })
+    assert.deepEqual(
+      list.body.map((i) => [i.name, i.useCount]),
+      [
+        ['B店', 1],
+        ['A店', 0],
+      ],
+    )
+
+    assert.deepEqual((await request('GET', '/api/items', { token: bob })).body, [])
+    assert.equal((await request('DELETE', `/api/items/${a.body.id}`, { token: bob })).status, 404)
+    assert.equal((await request('DELETE', `/api/items/${a.body.id}`, { token: alice })).status, 204)
   })
 })
 
@@ -158,8 +188,6 @@ describe('discord link', () => {
     const res = await request('POST', '/api/discord/link-code', { token })
     assert.equal(res.status, 201)
     assert.match(res.body.code, /^[A-Z2-9]{8}$/)
-
-    const unlink = await request('DELETE', '/api/discord/link', { token })
-    assert.equal(unlink.status, 204)
+    assert.equal((await request('DELETE', '/api/discord/link', { token })).status, 204)
   })
 })

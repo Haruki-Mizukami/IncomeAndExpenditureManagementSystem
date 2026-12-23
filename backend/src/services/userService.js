@@ -13,6 +13,7 @@ export const toPublicUser = (row) => ({
   name: row.name,
   email: row.email,
   discordLinked: Boolean(row.discord_user_id),
+  shareEnabled: Boolean(row.share_enabled),
   createdAt: row.created_at,
 })
 
@@ -126,4 +127,13 @@ export const unlinkDiscordByDiscordId = (discordUserId) => {
     .prepare('UPDATE users SET discord_user_id = NULL WHERE discord_user_id = ?')
     .run(discordUserId)
   return result.changes > 0
+}
+
+/** 「みんなの収支」への公開設定を変更する */
+export const setShareEnabled = (userId, shareEnabled) => {
+  if (typeof shareEnabled !== 'boolean') {
+    throw validationError('shareEnabled must be a boolean')
+  }
+  getDb().prepare('UPDATE users SET share_enabled = ? WHERE id = ?').run(shareEnabled ? 1 : 0, userId)
+  return findUserById(userId)
 }

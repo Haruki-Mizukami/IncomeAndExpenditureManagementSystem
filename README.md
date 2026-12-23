@@ -1,18 +1,23 @@
 # IncomeAndExpenditureManagementSystem
 
-月ごとの収支を管理するアプリケーション。ユーザーごとにアカウントを分け、Web のカレンダー画面と Discord のスラッシュコマンドの両方から記録・確認できます。
+月ごとの収支を管理するアプリケーション。項目ごとに **使用金額** と **回収金額** を記録し、日ごとの収支（回収 − 使用）をカレンダーで確認できます。ユーザーごとにアカウントを分け、Web 画面と Discord のスラッシュコマンドの両方から使えます。
+
+- 項目名は毎回自由に入力できます。よく使う項目を登録しておくと、Web のフォームと Discord の入力候補に、よく使う順で表示されます。
+- Discord の記録・カレンダー・サマリーの返信はチャンネルの全員に見えるので、仲間と結果を共有できます。
+- **みんなの収支**: 全員または指定したメンバーの記録を合算し、カレンダー、メンバー別ランキング、項目別集計で見られます（Web の「みんなの収支」画面、Discord の `/total`）。
+  - 対象になるのは「自分の収支を公開する」をオンにしているユーザーと自分自身です。新規ユーザーは既定でオンで、「みんなの収支」画面でオフにできます。
 
 ## 構成
 
 ```
-Discord ──(/expense, /calendar …)──▶ Discord Bot ─┐
+Discord ──(/record, /calendar …)──▶ Discord Bot ─┐
                                                    ├─▶ サービス層 ─▶ SQLite
 ブラウザ (React) ──(REST + JWT)──▶ Express API ──┘
 ```
 
 - Bot と API は同じ Node.js プロセスで動き、同じサービス層を通して同じ DB を使います。
 - Discord ユーザーと Web アカウントは、Web 画面で発行するワンタイムコード（`/link`）で紐付けます。
-- Bot の返信はすべて ephemeral（実行した本人にしか見えない）なので、共有チャンネルで使っても金額は他の人に見えません。
+- 返信の公開範囲: 記録（/record）・/calendar・/summary・/day・/undo・/total の結果はチャンネルの全員に見えます。/link・/unlink・/item の返信とエラーは、実行した本人にだけ見えます。
 
 ## 技術スタック
 
@@ -74,12 +79,13 @@ npm run build
 | --- | --- |
 | `/link code` | Web アカウントと連携する |
 | `/unlink` | 連携を解除する |
-| `/expense amount category [memo] [date]` | 支出を記録する（date を省略すると今日） |
-| `/income amount category [memo] [date]` | 収入を記録する |
-| `/calendar [month]` | 月カレンダー（日ごとの収支）をテキストで表示する。Web へのリンク付き |
-| `/summary [month]` | 月の合計とカテゴリ別の内訳を表示する |
+| `/record item spent recovered [memo] [date]` | 記録する。item は登録済み項目が候補に出るほか、自由入力もできる。date を省略すると今日 |
+| `/item add name` / `/item remove name` / `/item list` | よく使う項目を登録、削除、一覧表示する |
+| `/calendar [month]` | 月カレンダー（日ごとの収支）をテキストで表示する。使用、回収、収支、回収率と Web へのリンク付き |
+| `/summary [month]` | 月の合計と項目別の内訳を表示する |
 | `/day [date]` | 指定日の明細を表示する |
 | `/undo` | 最後に記録した 1 件を取り消す |
+| `/total [month] [user1..user5]` | 公開中の全員の収支を合算して表示する。メンバーを指定すると、その人たちだけを合算する（ランキング、合算カレンダー、回収率付き）。未連携や非公開の人は除外して注記する |
 
 コマンドの定義（`backend/src/discord/commands.js`）を変えたら、`npm run discord:deploy` を再実行してください。
 
@@ -91,10 +97,15 @@ npm run build
 | --- | --- | --- |
 | POST | `/api/auth/register` | 登録（パスワードは 8 文字以上） |
 | POST | `/api/auth/login` | ログイン |
-| GET | `/api/auth/me` | ログイン中のユーザー（`discordLinked` を含む） |
-| GET | `/api/transactions?month=YYYY-MM` | 月の明細 |
-| GET | `/api/transactions/summary?month=YYYY-MM` | 月の合計、日別、カテゴリ別 |
-| POST / PUT / DELETE | `/api/transactions[/:id]` | 登録、更新、削除 |
+| GET | `/api/auth/me` | ログイン中のユーザー（`discordLinked`、`shareEnabled` を含む） |
+| PATCH | `/api/auth/me` | 設定変更（`{ shareEnabled: boolean }`） |
+| GET | `/api/entries?month=YYYY-MM` | 月の記録 |
+| GET | `/api/entries/summary?month=YYYY-MM` | 月の合計、日別、項目別 |
+| POST / PUT / DELETE | `/api/entries[/:id]` | 登録、更新、削除（`{ item, spent, recovered, memo?, date }`。spent と recovered は 0 以上で、少なくとも一方は 1 以上） |
+| GET / POST / DELETE | `/api/items[/:id]` | よく使う項目の一覧（よく使う順）、登録、削除 |
+| GET | `/api/shared/users` | 合算に選べるユーザー（公開中の人と自分） |
+| GET | `/api/shared/summary?month=YYYY-MM[&users=id1,id2]` | 合算サマリー（users を省略すると全員）。メンバー別、日別、項目別の集計付き |
+| GET | `/api/shared/entries?date=YYYY-MM-DD[&users=id1,id2]` | 指定日の記録（誰の記録かを示す userName 付き） |
 | POST | `/api/discord/link-code` | 連携コードを発行（有効期限 10 分） |
 | DELETE | `/api/discord/link` | 連携を解除 |
 
@@ -104,15 +115,15 @@ npm run build
 backend/src/
   app.js / server.js     Express アプリと起動処理（Bot もここで起動）
   db.js                  SQLite スキーマ
-  services/              ユーザー・収支のロジック（API と Bot で共有）
+  services/              ユーザー、記録、項目のロジック（API と Bot で共有）
   routes/                REST API
   discord/               Bot（commands: 定義 / handlers: 処理 / format: 表示 / deploy: 登録）
 src/
   app/                   ルーター、レイアウト、認証ガード
   features/auth          ログイン、登録
-  features/transactions  カレンダー、収支の入力、集計
+  features/entries       カレンダー、記録の入力、集計
+  features/items         よく使う項目の管理
+  features/shared        みんなの収支（合算表示）
   features/discord       Discord 連携画面
   shared/                API クライアント、共通 UI、定数
 ```
-
-カテゴリは `backend/src/constants/categories.js` と `src/shared/constants/index.ts` の 2 か所で定義しています。変えるときは両方を揃えてください。

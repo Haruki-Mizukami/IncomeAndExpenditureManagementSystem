@@ -13,6 +13,7 @@ export const formatSignedYen = (amount) => `${amount < 0 ? '-' : '+'}${formatYen
  * 980 -> "+980", -12345 -> "-12k", 1500000 -> "+1.5M"
  */
 export const compactAmount = (amount) => {
+  if (amount === 0) return '±0'
   const sign = amount < 0 ? '-' : '+'
   const abs = Math.abs(amount)
   if (abs < 1000) return `${sign}${abs}`
@@ -28,9 +29,9 @@ const WEEK_HEADER = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 /**
  * 等幅のテキストカレンダーを作る（Discord のコードブロックで表示する想定）。
- * 各週は「日付行」と「その日の収支（収入-支出）行」の 2 行で表す。
+ * 各週は「日付行」と「その日の収支（回収-使用）行」の 2 行で表す。
  * @param {string} month YYYY-MM
- * @param {Record<string, {income:number, expense:number}>} daily
+ * @param {Record<string, {balance:number}>} daily
  */
 export const renderTextCalendar = (month, daily) => {
   const totalDays = daysInMonth(month)
@@ -48,7 +49,7 @@ export const renderTextCalendar = (month, daily) => {
         continue
       }
       const entry = daily[`${month}-${String(day).padStart(2, '0')}`]
-      const net = entry ? entry.income - entry.expense : null
+      const net = entry ? entry.balance : null
       dayCells.push(String(day).padStart(CELL - 1).padEnd(CELL))
       amountCells.push((net === null ? '·' : compactAmount(net)).padStart(CELL - 1).padEnd(CELL))
     }
@@ -58,9 +59,15 @@ export const renderTextCalendar = (month, daily) => {
   return lines.join('\n').trimEnd()
 }
 
-/** 取引 1 件の 1 行表示 */
-export const formatTransactionLine = (tx) => {
-  const icon = tx.type === 'income' ? '🟢' : '🔴'
-  const memo = tx.memo ? ` — ${tx.memo}` : ''
-  return `${icon} ${tx.date} ${tx.category} ${formatYen(tx.amount)}${memo}`
+/** 記録 1 件の 1 行表示 */
+export const formatEntryLine = (entry) => {
+  const memo = entry.memo ? ` — ${entry.memo}` : ''
+  return (
+    `${entry.balance >= 0 ? '🟢' : '🔴'} ${entry.date} **${entry.item}** ` +
+    `使用 ${formatYen(entry.spent)} / 回収 ${formatYen(entry.recovered)} → ${formatSignedYen(entry.balance)}${memo}`
+  )
 }
+
+/** 回収率（%）。使用金額 0 のときは null */
+export const recoveryRate = (spent, recovered) =>
+  spent > 0 ? Math.round((recovered / spent) * 1000) / 10 : null

@@ -5,11 +5,11 @@ import { useAuthStore } from './authStore'
 import { authService } from '../services/authService'
 
 vi.mock('../services/authService', () => ({
-  authService: { login: vi.fn(), register: vi.fn(), me: vi.fn() },
+  authService: { login: vi.fn(), register: vi.fn(), me: vi.fn(), updateSettings: vi.fn() },
 }))
 
 const service = vi.mocked(authService)
-const user = { id: 'u1', name: 'Alice', email: 'a@example.com', discordLinked: false, createdAt: '' }
+const user = { id: 'u1', name: 'Alice', email: 'a@example.com', discordLinked: false, shareEnabled: true, createdAt: '' }
 
 describe('authStore', () => {
   beforeEach(() => {

@@ -14,6 +14,7 @@ type AuthState = {
   login: (payload: LoginRequest) => Promise<void>
   register: (payload: RegisterRequest) => Promise<void>
   refreshUser: () => Promise<void>
+  setShareEnabled: (shareEnabled: boolean) => Promise<void>
   logout: () => void
 }
 
@@ -74,6 +75,12 @@ export const useAuthStore = create<AuthState>((set) => {
 
     refreshUser: async () => {
       const user = await authService.me()
+      localStorage.setItem(STORAGE_KEYS.USER_INFO, JSON.stringify(user))
+      set({ user })
+    },
+
+    setShareEnabled: async (shareEnabled) => {
+      const user = await authService.updateSettings({ shareEnabled })
       localStorage.setItem(STORAGE_KEYS.USER_INFO, JSON.stringify(user))
       set({ user })
     },

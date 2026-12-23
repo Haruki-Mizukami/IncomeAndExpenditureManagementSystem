@@ -4,6 +4,7 @@ import { asyncHandler } from '../middleware/errorHandler.js'
 import {
   createUser,
   findUserById,
+  setShareEnabled,
   toPublicUser,
   verifyCredentials,
 } from '../services/userService.js'
@@ -32,4 +33,9 @@ authRouter.get('/me', authMiddleware, (req, res) => {
     return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'User not found' } })
   }
   return res.json(toPublicUser(user))
+})
+
+/** 設定変更（現在は shareEnabled のみ） */
+authRouter.patch('/me', authMiddleware, (req, res) => {
+  res.json(toPublicUser(setShareEnabled(req.user.sub, req.body?.shareEnabled)))
 })
