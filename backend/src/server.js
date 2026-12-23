@@ -1,0 +1,18 @@
+import { createApp } from './app.js'
+import { config } from './config.js'
+import { getDb } from './db.js'
+import { startDiscordBot } from './discord/bot.js'
+
+getDb() // 起動時にスキーマを適用
+
+createApp().listen(config.port, () => {
+  console.log(`API server listening on http://localhost:${config.port}`)
+})
+
+if (config.discord.token) {
+  startDiscordBot().catch((err) => {
+    console.error('Failed to start Discord bot:', err)
+  })
+} else {
+  console.log('DISCORD_TOKEN is not set: Discord bot is disabled')
+}
