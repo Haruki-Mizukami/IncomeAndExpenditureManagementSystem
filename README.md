@@ -26,7 +26,7 @@ Discord ──(/record, /calendar …)──▶ Discord Bot ─┐
 - Express / JWT / bcrypt (bcryptjs) / discord.js v14
 - DB: Node.js 組み込みの `node:sqlite`（ネイティブビルド不要）
 
-Node.js 22.13 以上が必要です（`node:sqlite` を使うため）。
+Node.js 22.13 以上が必要です（`node:sqlite` を使うため）。動作確認は Node.js 26 で行っています。
 
 ## セットアップ
 
@@ -44,6 +44,24 @@ npm run dev          # Web      http://localhost:5173
 ```
 
 `DISCORD_TOKEN` が未設定の場合、Bot は起動せず API だけが動きます。
+
+データは `backend/data/app.db`（SQLite ファイル）に保存されます。バックアップはこのファイルをコピーするだけで取れます。消すと全データが初期化されます。
+
+### 環境変数
+
+バックエンドの設定は `backend/.env` に書きます。
+
+| 変数 | 既定値 | 内容 |
+| --- | --- | --- |
+| `PORT` | `3001` | API のポート |
+| `JWT_SECRET` | `change-me-in-production` | JWT の署名鍵。**本番では必ず長いランダム文字列に変更する** |
+| `CORS_ORIGIN` | `http://localhost:5173` | Web を API と別のオリジンで配信する場合の許可オリジン |
+| `DB_PATH` | `./data/app.db` | SQLite ファイルのパス（`backend/` からの相対パス） |
+| `WEB_BASE_URL` | `http://localhost:5173` | Discord の返信に載せる Web 画面のリンク先 |
+| `TZ_NAME` | `Asia/Tokyo` | Discord で日付や月を省略したときの「今日」「今月」を決めるタイムゾーン |
+| `DISCORD_TOKEN` / `DISCORD_CLIENT_ID` / `DISCORD_GUILD_ID` | なし | Discord Bot の設定（後述） |
+
+フロントエンドは、API を別のオリジンで動かす場合だけ `VITE_API_BASE_URL`（例: `https://api.example.com/api`）をビルド時に指定します。既定値は `/api` です。
 
 ### テスト / 品質チェック
 
@@ -84,14 +102,20 @@ npm run build
 | `/calendar [month]` | 月カレンダー（日ごとの収支）をテキストで表示する。使用、回収、収支、回収率と Web へのリンク付き |
 | `/summary [month]` | 月の合計と項目別の内訳を表示する |
 | `/day [date]` | 指定日の明細を表示する |
-| `/undo` | 最後に記録した 1 件を取り消す |
-| `/total [month] [user1..user5]` | 公開中の全員の収支を合算して表示する。メンバーを指定すると、その人たちだけを合算する（ランキング、合算カレンダー、回収率付き）。未連携や非公開の人は除外して注記する |
+| `/undo` | 自分が最後に記録した 1 件を取り消す（Web で記録したものも対象） |
+| `/total [month] [user1..user5]` | 公開中の全員（と自分）の収支を合算して表示する。メンバーを指定すると、その人たちだけを合算する（ランキング、合算カレンダー、回収率付き）。未連携や非公開の人は除外して注記する |
+
+`month` は `YYYY-MM`、`date` は `YYYY-MM-DD` で指定します。省略したときは `TZ_NAME`（既定 Asia/Tokyo）基準の今月・今日になります。
 
 コマンドの定義（`backend/src/discord/commands.js`）を変えたら、`npm run discord:deploy` を再実行してください。
 
 ## API
 
-すべて `Authorization: Bearer <JWT>` が必要です（`/auth/register` と `/auth/login` は除く）。データはログインユーザーの分だけが返ります。
+すべて `Authorization: Bearer <JWT>` が必要です（`/auth/register` と `/auth/login` は除く）。JWT の有効期限は 7 日です。
+
+`/api/entries` と `/api/items` で扱えるのはログインユーザー自身のデータだけです。`/api/shared` では、公開中のほかのユーザーの記録も読み取れます（変更はできません）。
+
+エラーは `{ "error": { "code": "...", "message": "..." } }` の形式で返ります。
 
 | Method | Path | 内容 |
 | --- | --- | --- |
@@ -109,15 +133,38 @@ npm run build
 | POST | `/api/discord/link-code` | 連携コードを発行（有効期限 10 分） |
 | DELETE | `/api/discord/link` | 連携を解除 |
 
+## 入力の制限
+
+| 対象 | 制限 |
+| --- | --- |
+| 項目名 | 1〜30 文字 |
+| 使用金額・回収金額 | 0〜1,000,000,000 円の整数。少なくとも一方は 1 円以上 |
+| メモ | 200 文字まで |
+| 登録できる項目 | 1 ユーザー 100 件まで |
+| パスワード | 8 文字以上 |
+| Discord 連携コード | 有効期限 10 分、1 回限り |
+
+## 本番運用の注意
+
+- Discord Bot は常時接続が必要なので、バックエンドは常に起動しておけるサーバーで動かしてください。
+- `npm run build` で作られる `dist/` は静的ファイルです。バックエンドは `dist/` を配信しません。Web サーバー（nginx など）で `dist/` を配信し、`/api` をバックエンドへ転送してください。SPA なので、存在しないパスは `index.html` を返す設定が必要です。
+- `JWT_SECRET` を変えると、ログイン中の全ユーザーが再ログインになります。
+
+## 未対応のこと
+
+- パスワードの再設定、ユーザー名やメールアドレスの変更、退会
+- Discord サーバーのメンバーに限定した「全員」（今の「全員」は、このアプリで公開中の全ユーザーです）
+
 ## ディレクトリ
 
 ```
 backend/src/
   app.js / server.js     Express アプリと起動処理（Bot もここで起動）
-  db.js                  SQLite スキーマ
-  services/              ユーザー、記録、項目のロジック（API と Bot で共有）
+  db.js                  SQLite スキーマと、既存 DB への列追加（起動時に自動実行）
+  services/              ユーザー、記録、項目、合算のロジック（API と Bot で共有）
   routes/                REST API
   discord/               Bot（commands: 定義 / handlers: 処理 / format: 表示 / deploy: 登録）
+backend/test/            バックエンドのテスト（node:test）
 src/
   app/                   ルーター、レイアウト、認証ガード
   features/auth          ログイン、登録
@@ -125,5 +172,5 @@ src/
   features/items         よく使う項目の管理
   features/shared        みんなの収支（合算表示）
   features/discord       Discord 連携画面
-  shared/                API クライアント、共通 UI、定数
+  shared/                API クライアント、共通 UI、定数（features/shared とは別物）
 ```
