@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { create } from 'zustand'
 import { STORAGE_KEYS } from '@/shared/constants'
 import { getErrorCode, getErrorMessage } from '@/shared/services/apiClient'
@@ -23,6 +24,13 @@ const ERROR_MESSAGES: Record<string, string> = {
   EMAIL_EXISTS: 'このメールアドレスはすでに使用されています',
 }
 
+/** ログイン失敗が続いて止められたときの案内（Retry-After から待ち時間を出す） */
+const tooManyAttemptsMessage = (error: unknown) => {
+  const seconds = isAxiosError(error) ? Number(error.response?.headers?.['retry-after']) : NaN
+  const wait = Number.isFinite(seconds) && seconds > 0 ? `約 ${Math.ceil(seconds / 60)} 分後に` : 'しばらくしてから'
+  return `ログインの失敗が続いたため、一時的にログインできません。${wait}もう一度お試しください`
+}
+
 const saveSession = ({ token, user }: AuthResponse) => {
   localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, token)
   localStorage.setItem(STORAGE_KEYS.USER_INFO, JSON.stringify(user))
@@ -43,7 +51,10 @@ export const useAuthStore = create<AuthState>((set) => {
     } catch (error) {
       const code = getErrorCode(error)
       set({
-        error: (code && ERROR_MESSAGES[code]) || getErrorMessage(error, fallback),
+        error:
+          code === 'TOO_MANY_ATTEMPTS'
+            ? tooManyAttemptsMessage(error)
+            : (code && ERROR_MESSAGES[code]) || getErrorMessage(error, fallback),
         isLoading: false,
       })
       throw error

@@ -40,6 +40,22 @@ describe('authStore', () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false)
   })
 
+  it('explains how long to wait after too many failed logins', async () => {
+    const error = new AxiosError('Request failed', '429', undefined, undefined, {
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: { 'retry-after': '600' },
+      config: { headers: new AxiosHeaders() },
+      data: { error: { code: 'TOO_MANY_ATTEMPTS', message: 'Too many failed login attempts.' } },
+    })
+    service.login.mockRejectedValue(error)
+
+    await expect(useAuthStore.getState().login({ email: 'a', password: 'b' })).rejects.toBe(error)
+    expect(useAuthStore.getState().error).toBe(
+      'ログインの失敗が続いたため、一時的にログインできません。約 10 分後にもう一度お試しください',
+    )
+  })
+
   it('restores and clears the session', () => {
     localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, 'jwt')
     localStorage.setItem(STORAGE_KEYS.USER_INFO, JSON.stringify(user))

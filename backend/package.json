@@ -10,6 +10,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "discord:deploy": "node src/discord/deploy.js",
+    "backup": "node src/backup.js",
     "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {

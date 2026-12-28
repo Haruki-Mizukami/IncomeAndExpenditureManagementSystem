@@ -45,7 +45,7 @@ npm run dev          # Web      http://localhost:5173
 
 `DISCORD_TOKEN` が未設定の場合、Bot は起動せず API だけが動きます。
 
-データは `backend/data/app.db`（SQLite ファイル）に保存されます。バックアップはこのファイルをコピーするだけで取れます。消すと全データが初期化されます。
+データは `backend/data/app.db`（SQLite ファイル）に保存されます。消すと全データが初期化されます。バックアップは `npm run backup` で `backend/backups/` に作れます（サーバーを動かしたままで構いません）。
 
 ### 環境変数
 
@@ -53,10 +53,12 @@ npm run dev          # Web      http://localhost:5173
 
 | 変数 | 既定値 | 内容 |
 | --- | --- | --- |
-| `PORT` | `3001` | API のポート |
-| `JWT_SECRET` | `change-me-in-production` | JWT の署名鍵。**本番では必ず長いランダム文字列に変更する** |
+| `PORT` | `3001` | バックエンドのポート（API と、ビルド済みなら Web 画面も） |
+| `NODE_ENV` | なし | 本番サーバーでは `production`。このとき `JWT_SECRET` が初期値か 32 文字未満なら起動を止める（それ以外では警告だけ出す） |
+| `JWT_SECRET` | `change-me-in-production` | JWT の署名鍵。**本番では必ず 32 文字以上のランダム文字列に変更する** |
 | `CORS_ORIGIN` | `http://localhost:5173` | Web を API と別のオリジンで配信する場合の許可オリジン |
 | `DB_PATH` | `./data/app.db` | SQLite ファイルのパス（`backend/` からの相対パス） |
+| `WEB_DIST_DIR` | `../dist`（リポジトリ直下の `dist/`） | ビルド済み Web 画面の場所。ここに `index.html` があれば、バックエンドが Web 画面も配信する |
 | `WEB_BASE_URL` | `http://localhost:5173` | Discord の返信に載せる Web 画面のリンク先 |
 | `TZ_NAME` | `Asia/Tokyo` | Discord で日付や月を省略したときの「今日」「今月」を決めるタイムゾーン |
 | `DISCORD_TOKEN` / `DISCORD_CLIENT_ID` / `DISCORD_GUILD_ID` | なし | Discord Bot の設定（後述） |
@@ -143,12 +145,136 @@ npm run build
 | 登録できる項目 | 1 ユーザー 100 件まで |
 | パスワード | 8 文字以上 |
 | Discord 連携コード | 有効期限 10 分、1 回限り |
+| ログインの失敗 | 同じ接続元から同じメールアドレスで 5 回、またはメールアドレスを問わず 20 回失敗すると、最初の失敗から 15 分間ログインできない（429 `TOO_MANY_ATTEMPTS`）。成功するとそのメールアドレスの回数は消える。回数はメモリ上で数えるので、サーバーを再起動すると消える |
 
-## 本番運用の注意
+## 本番サーバーへの配置
 
-- Discord Bot は常時接続が必要なので、バックエンドは常に起動しておけるサーバーで動かしてください。
-- `npm run build` で作られる `dist/` は静的ファイルです。バックエンドは `dist/` を配信しません。Web サーバー（nginx など）で `dist/` を配信し、`/api` をバックエンドへ転送してください。SPA なので、存在しないパスは `index.html` を返す設定が必要です。
+Discord Bot は Discord と常時接続している必要があるので、プログラムを常に動かしておける **VPS** などを使ってください（多くの共用レンタルサーバーでは動きません）。
+`npm run build` で作った `dist/` があると、バックエンドが Web 画面と API の両方を 1 つのポートで配信します。別の Web サーバーで `dist/` を配信する必要はありません。
+
+以下は Ubuntu の例です。ドメイン（例: `kakeibo.example.com`）の DNS はサーバーの IP に向けておきます。
+
+### 1. Node.js とアプリを用意する
+
+```bash
+# Node.js 22.13 以上を入れておく（例: NodeSource や nvm）
+git clone <このリポジトリ> /srv/iem
+cd /srv/iem
+npm ci
+npm --prefix backend ci --omit=dev
+npm run build                          # dist/ ができる
+cp backend/.env.example backend/.env
+```
+
+### 2. `backend/.env` を本番用にする
+
+```bash
+NODE_ENV=production
+JWT_SECRET=<下のコマンドで作った値>
+WEB_BASE_URL=https://kakeibo.example.com
+DISCORD_TOKEN=<Bot のトークン>
+DISCORD_CLIENT_ID=<Application ID>
+DISCORD_GUILD_ID=                       # 本番では空にする
+```
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+- `NODE_ENV=production` のとき、`JWT_SECRET` が初期値のままか 32 文字未満だとサーバーは起動しません。
+- Web と API を同じドメインで配信するので、`CORS_ORIGIN` は変えなくて構いません。
+- `.env` にはトークンが入るので、`chmod 600 backend/.env` で他のユーザーから読めないようにします。
+
+### 3. Discord のコマンドを登録する
+
+```bash
+npm run discord:deploy
+```
+
+`DISCORD_GUILD_ID` が空だと全体向けに登録され、どのサーバーや DM からでも使えます。反映には最大 1 時間ほどかかります。コマンドの定義を変えたときだけ再実行します。
+
+### 4. 常時起動にする（systemd）
+
+`/etc/systemd/system/iem.service`:
+
+```ini
+[Unit]
+Description=Income and expenditure app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/srv/iem/backend
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+User=iem
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo useradd --system --no-create-home iem
+sudo chown -R iem:iem /srv/iem/backend
+sudo systemctl enable --now iem
+journalctl -u iem -f                   # ログを見る
+```
+
+`ExecStart` の node のパスは `which node` で確認してください。`.env` と `data/` は `WorkingDirectory`（`backend/`）からの相対パスで読まれます。
+
+### 5. HTTPS にする（Caddy）
+
+パスワードとログイン情報を送るので HTTPS は必須です。Caddy を使うと証明書の取得と更新が自動で行われます。
+
+`/etc/caddy/Caddyfile`:
+
+```
+kakeibo.example.com {
+    reverse_proxy localhost:3001
+}
+```
+
+```bash
+sudo systemctl reload caddy
+```
+
+### 6. ファイアウォール
+
+外から受け付けるのは SSH と 80・443 番だけにします。3001 番は開けません。
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 80,443/tcp
+sudo ufw enable
+```
+
+### 7. バックアップ
+
+`npm run backup` は、サーバーを動かしたままでも壊れないコピーを `backend/backups/app-日時.db` に作ります（`app.db` を直接コピーすると、書き込み途中の状態になることがあります）。cron で毎日取り、古いものを消す例です（`sudo crontab -u iem -e`）:
+
+```
+0 4 * * * cd /srv/iem/backend && /usr/bin/node src/backup.js && find backups -name 'app-*.db' -mtime +30 -delete
+```
+
+同じサーバーの中だけだとサーバーごと失ったときに戻せないので、ときどき手元や別の場所にもコピーしてください。戻すときは、サーバーを止めてからバックアップを `backend/data/app.db` に置き換えます。
+
+### 更新するとき
+
+```bash
+cd /srv/iem
+git pull
+npm ci && npm --prefix backend ci --omit=dev
+npm run build
+sudo systemctl restart iem
+```
+
+DB の列追加などは起動時に自動で行われます。
+
+### 注意
+
 - `JWT_SECRET` を変えると、ログイン中の全ユーザーが再ログインになります。
+- 今は誰でもユーザー登録できます。
+- ログインの失敗回数の制限は、接続元の IP アドレスごとに数えます。Caddy など同じサーバー上のリバースプロキシを通す場合は、プロキシが付ける `X-Forwarded-For` から本当の接続元を取ります。別のサーバーにあるプロキシや CDN を通す場合は、`backend/src/app.js` の `trust proxy` の設定を合わせてください（合わないと、全員が 1 つの接続元として数えられます）。
 
 ## 未対応のこと
 
@@ -159,7 +285,8 @@ npm run build
 
 ```
 backend/src/
-  app.js / server.js     Express アプリと起動処理（Bot もここで起動）
+  app.js / server.js     Express アプリと起動処理（Bot もここで起動、dist/ があれば Web 画面も配信）
+  backup.js              DB のバックアップ（npm run backup）
   db.js                  SQLite スキーマと、既存 DB への列追加（起動時に自動実行）
   services/              ユーザー、記録、項目、合算のロジック（API と Bot で共有）
   routes/                REST API
