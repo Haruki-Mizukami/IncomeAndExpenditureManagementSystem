@@ -7,7 +7,7 @@ import {
 } from '../services/sharedService.js'
 
 /**
- * みんなの収支 API（公開しているユーザーと自分の記録を合算して見る）
+ * みんなの収支 API（全員または指定したユーザーの記録を合算して見る）
  *   GET /api/shared/users
  *   GET /api/shared/summary?month=YYYY-MM[&users=id1,id2]   users 省略で全員
  *   GET /api/shared/entries?date=YYYY-MM-DD[&users=id1,id2]

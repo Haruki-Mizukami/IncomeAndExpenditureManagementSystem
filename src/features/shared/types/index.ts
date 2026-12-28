@@ -1,6 +1,6 @@
 import type { Entry, ItemTotals, Totals } from '@/features/entries/types'
 
-/** 「みんなの収支」で選べるユーザー（公開中の人と自分） */
+/** 「みんなの収支」で選べるユーザー（登録している全員） */
 export type ShareableUser = {
   id: string
   name: string

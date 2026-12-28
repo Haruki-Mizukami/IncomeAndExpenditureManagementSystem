@@ -5,7 +5,7 @@
 - 項目名は毎回自由に入力できます。よく使う項目を登録しておくと、Web のフォームと Discord の入力候補に、よく使う順で表示されます。
 - Discord の記録・カレンダー・サマリーの返信はチャンネルの全員に見えるので、仲間と結果を共有できます。
 - **みんなの収支**: 全員または指定したメンバーの記録を合算し、カレンダー、メンバー別ランキング、項目別集計で見られます（Web の「みんなの収支」画面、Discord の `/total`）。
-  - 対象になるのは「自分の収支を公開する」をオンにしているユーザーと自分自身です。新規ユーザーは既定でオンで、「みんなの収支」画面でオフにできます。
+  - 登録している全ユーザーの収支が対象です。公開・非公開を切り替える設定はなく、記録はほかのユーザー全員にも表示されます（登録画面にもその旨を表示しています）。
 
 ## 構成
 
@@ -105,7 +105,7 @@ npm run build
 | `/summary [month]` | 月の合計と項目別の内訳を表示する |
 | `/day [date]` | 指定日の明細を表示する |
 | `/undo` | 自分が最後に記録した 1 件を取り消す（Web で記録したものも対象） |
-| `/total [month] [user1..user5]` | 公開中の全員（と自分）の収支を合算して表示する。メンバーを指定すると、その人たちだけを合算する（ランキング、合算カレンダー、回収率付き）。未連携や非公開の人は除外して注記する |
+| `/total [month] [user1..user5]` | 全員の収支を合算して表示する。メンバーを指定すると、その人たちだけを合算する（ランキング、合算カレンダー、回収率付き）。Web アカウントと未連携の人は除外して注記する |
 
 `month` は `YYYY-MM`、`date` は `YYYY-MM-DD` で指定します。省略したときは `TZ_NAME`（既定 Asia/Tokyo）基準の今月・今日になります。
 
@@ -115,7 +115,7 @@ npm run build
 
 すべて `Authorization: Bearer <JWT>` が必要です（`/auth/register` と `/auth/login` は除く）。JWT の有効期限は 7 日です。
 
-`/api/entries` と `/api/items` で扱えるのはログインユーザー自身のデータだけです。`/api/shared` では、公開中のほかのユーザーの記録も読み取れます（変更はできません）。
+`/api/entries` と `/api/items` で扱えるのはログインユーザー自身のデータだけです。`/api/shared` では、ほかの全ユーザーの記録も読み取れます（変更はできません）。
 
 エラーは `{ "error": { "code": "...", "message": "..." } }` の形式で返ります。
 
@@ -123,13 +123,12 @@ npm run build
 | --- | --- | --- |
 | POST | `/api/auth/register` | 登録（パスワードは 8 文字以上） |
 | POST | `/api/auth/login` | ログイン |
-| GET | `/api/auth/me` | ログイン中のユーザー（`discordLinked`、`shareEnabled` を含む） |
-| PATCH | `/api/auth/me` | 設定変更（`{ shareEnabled: boolean }`） |
+| GET | `/api/auth/me` | ログイン中のユーザー（`discordLinked` を含む） |
 | GET | `/api/entries?month=YYYY-MM` | 月の記録 |
 | GET | `/api/entries/summary?month=YYYY-MM` | 月の合計、日別、項目別 |
 | POST / PUT / DELETE | `/api/entries[/:id]` | 登録、更新、削除（`{ item, spent, recovered, memo?, date }`。spent と recovered は 0 以上で、少なくとも一方は 1 以上） |
 | GET / POST / DELETE | `/api/items[/:id]` | よく使う項目の一覧（よく使う順）、登録、削除 |
-| GET | `/api/shared/users` | 合算に選べるユーザー（公開中の人と自分） |
+| GET | `/api/shared/users` | 合算に選べるユーザー（登録している全員） |
 | GET | `/api/shared/summary?month=YYYY-MM[&users=id1,id2]` | 合算サマリー（users を省略すると全員）。メンバー別、日別、項目別の集計付き |
 | GET | `/api/shared/entries?date=YYYY-MM-DD[&users=id1,id2]` | 指定日の記録（誰の記録かを示す userName 付き） |
 | POST | `/api/discord/link-code` | 連携コードを発行（有効期限 10 分） |
@@ -279,7 +278,7 @@ DB の列追加などは起動時に自動で行われます。
 ## 未対応のこと
 
 - パスワードの再設定、ユーザー名やメールアドレスの変更、退会
-- Discord サーバーのメンバーに限定した「全員」（今の「全員」は、このアプリで公開中の全ユーザーです）
+- Discord サーバーのメンバーに限定した「全員」（今の「全員」は、このアプリに登録している全ユーザーです）
 
 ## ディレクトリ
 

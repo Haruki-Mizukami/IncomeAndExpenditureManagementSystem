@@ -38,7 +38,7 @@ export const useSharedStore = create<SharedState>((set, get) => ({
   fetchUsers: async () => {
     try {
       const users = await sharedService.users()
-      // 選択中だが一覧から消えた（非公開になった）人は外す
+      // 選択中だが一覧から消えた人は外す
       const ids = new Set(users.map((u) => u.id))
       set({ users, selectedIds: get().selectedIds.filter((id) => ids.has(id)) })
     } catch (error) {

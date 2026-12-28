@@ -1,11 +1,11 @@
 import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { openDb, setDb } from '../src/db.js'
 import { createApp } from '../src/app.js'
 import { createUser, issueDiscordLinkCode } from '../src/services/userService.js'
 import { createEntry } from '../src/services/entryService.js'
-import { setShareEnabled } from '../src/services/userService.js'
 import { runCommand } from '../src/discord/handlers.js'
 
 let server
@@ -42,7 +42,7 @@ after(() => server.close())
 beforeEach(() => setDb(openDb(':memory:')))
 
 describe('shared summary API', () => {
-  it('combines everyone who shares, ranked by balance', async () => {
+  it('combines everyone, ranked by balance', async () => {
     const alice = await signup('Alice')
     const bob = await signup('Bob')
     const carol = await signup('Carol')
@@ -52,16 +52,13 @@ describe('shared summary API', () => {
     add(carol.id, 'C店', 1000, 500)
     add(alice.id, 'A店', 999, 0, '2027-01-01') // 別の月
 
-    // Carol は非公開
-    const off = await request('PATCH', '/api/auth/me', { token: carol.token, body: { shareEnabled: false } })
-    assert.equal(off.body.shareEnabled, false)
-
     const users = await request('GET', '/api/shared/users', { token: alice.token })
     assert.deepEqual(
       users.body.map((u) => [u.name, u.isSelf]),
       [
         ['Alice', true],
         ['Bob', false],
+        ['Carol', false],
       ],
     )
 
@@ -69,16 +66,17 @@ describe('shared summary API', () => {
     assert.equal(all.status, 200)
     assert.deepEqual(
       { spent: all.body.spent, recovered: all.body.recovered, balance: all.body.balance },
-      { spent: 20000, recovered: 28000, balance: 8000 },
+      { spent: 21000, recovered: 28500, balance: 7500 },
     )
     assert.deepEqual(
       all.body.users.map((u) => [u.name, u.balance, u.count]),
       [
         ['Alice', 15000, 1],
+        ['Carol', -500, 1],
         ['Bob', -7000, 2],
       ],
     )
-    assert.deepEqual(all.body.daily['2026-12-01'], { spent: 18000, recovered: 25000, balance: 7000 })
+    assert.deepEqual(all.body.daily['2026-12-01'], { spent: 19000, recovered: 25500, balance: 6500 })
     assert.deepEqual(all.body.byItem[0], { item: 'A店', count: 2, spent: 18000, recovered: 25000, balance: 7000 })
   })
 
@@ -105,43 +103,47 @@ describe('shared summary API', () => {
     ])
   })
 
-  it('refuses users who do not share, but always allows yourself', async () => {
+  it('lets anyone view any user, and 404s unknown users', async () => {
     const alice = await signup('Alice')
     const bob = await signup('Bob')
-    await request('PATCH', '/api/auth/me', { token: bob.token, body: { shareEnabled: false } })
+    add(bob.id, 'A店', 2000, 0)
 
-    const denied = await request('GET', `/api/shared/summary?month=2026-12&users=${bob.id}`, { token: alice.token })
-    assert.equal(denied.status, 403)
-    assert.equal(denied.body.error.code, 'USER_NOT_SHARED')
-    const deniedDay = await request('GET', `/api/shared/entries?date=2026-12-01&users=${bob.id}`, { token: alice.token })
-    assert.equal(deniedDay.status, 403)
-
-    const self = await request('GET', `/api/shared/summary?month=2026-12&users=${bob.id}`, { token: bob.token })
-    assert.equal(self.status, 200)
+    const summary = await request('GET', `/api/shared/summary?month=2026-12&users=${bob.id}`, { token: alice.token })
+    assert.equal(summary.status, 200)
+    assert.equal(summary.body.spent, 2000)
+    const day = await request('GET', `/api/shared/entries?date=2026-12-01&users=${bob.id}`, { token: alice.token })
+    assert.equal(day.status, 200)
+    assert.equal(day.body.length, 1)
 
     const unknown = await request('GET', '/api/shared/summary?month=2026-12&users=nope', { token: alice.token })
     assert.equal(unknown.status, 404)
   })
 
-  it('validates the share setting', async () => {
+  it('no longer offers a share setting', async () => {
     const alice = await signup('Alice')
-    const res = await request('PATCH', '/api/auth/me', { token: alice.token, body: { shareEnabled: 'yes' } })
-    assert.equal(res.status, 400)
+    const me = await request('GET', '/api/auth/me', { token: alice.token })
+    assert.equal(me.body.shareEnabled, undefined)
+    const res = await request('PATCH', '/api/auth/me', { token: alice.token, body: { shareEnabled: false } })
+    assert.equal(res.status, 404)
   })
 })
 
 describe('migration', () => {
-  it('adds share_enabled to an existing users table', () => {
+  it('drops the old share_enabled column and keeps the users', () => {
     const file = `${process.env.TEMP ?? '/tmp'}/iem-migrate-${Date.now()}.db`
     const legacy = new DatabaseSync(file)
     legacy.exec(`CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL, discord_user_id TEXT UNIQUE, created_at TEXT NOT NULL);
-      INSERT INTO users VALUES ('u1', 'Old', 'old@example.com', 'x', NULL, '2026-01-01');`)
+      password_hash TEXT NOT NULL, discord_user_id TEXT UNIQUE,
+      share_enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+      INSERT INTO users VALUES ('u1', 'Old', 'old@example.com', 'x', NULL, 0, '2026-01-01');`)
     legacy.close()
 
     const db = openDb(file)
-    assert.equal(db.prepare('SELECT share_enabled FROM users WHERE id = ?').get('u1').share_enabled, 1)
+    const columns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name)
+    assert.equal(columns.includes('share_enabled'), false)
+    assert.equal(db.prepare('SELECT name FROM users WHERE id = ?').get('u1').name, 'Old')
     db.close()
+    fs.rmSync(file, { force: true })
   })
 })
 
@@ -160,25 +162,24 @@ describe('/total command', () => {
     linkAs(alice, 'd-alice')
     linkAs(bob, 'd-bob')
     linkAs(carol, 'd-carol')
-    setShareEnabled(carol.id, false)
     add(alice.id, 'A店', 10000, 25000)
     add(bob.id, 'A店', 8000, 0)
 
     const everyone = total({ month: '2026-12' })
     assert.equal(everyone.ephemeral, undefined)
     const embed = everyone.embeds[0]
-    assert.match(embed.title, /全員 2 人/)
+    assert.match(embed.title, /全員 3 人/)
     assert.match(embed.description, /1\. \*\*Alice\*\* \+¥15,000/)
-    assert.match(embed.description, /2\. \*\*Bob\*\* -¥8,000/)
+    assert.match(embed.description, /2\. \*\*Carol\*\* \+¥0/)
+    assert.match(embed.description, /3\. \*\*Bob\*\* -¥8,000/)
     assert.match(embed.description, /\+7k/)
     assert.equal(embed.fields[2].value, '+¥7,000（回収率 138.9%）')
 
     const selected = total({ month: '2026-12', user1: 'd-bob', user2: 'd-carol', user3: 'd-stranger' })
-    assert.match(selected.embeds[0].title, /指定メンバー 1 人/)
-    assert.match(selected.embeds[0].description, /<@d-carol> は非公開/)
+    assert.match(selected.embeds[0].title, /指定メンバー 2 人/)
     assert.match(selected.embeds[0].description, /<@d-stranger> は未連携/)
 
-    const nobody = total({ user1: 'd-carol' })
+    const nobody = total({ user1: 'd-stranger' })
     assert.equal(nobody.ephemeral, true)
     assert.match(nobody.content, /合算できるメンバーがいません/)
   })

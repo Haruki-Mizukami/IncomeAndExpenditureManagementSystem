@@ -28,7 +28,6 @@ const ERROR_MESSAGES = {
   TOO_MANY_ITEMS: '登録できる項目の上限に達しています。',
   VALIDATION_ERROR: '入力内容が正しくありません。',
   NOT_FOUND: '対象のデータが見つかりませんでした。',
-  USER_NOT_SHARED: '指定したメンバーは収支を公開していません。',
 }
 
 /**
@@ -238,8 +237,8 @@ const dayReply = (user, dateOption) => {
 }
 
 /**
- * /total: 全員（公開中のユーザーと自分）または指定したメンバーの収支を合算する。
- * 指定されたメンバーのうち、未連携・非公開の人は除外して注記する。
+ * /total: 全員または指定したメンバーの収支を合算する。
+ * 指定されたメンバーのうち、Web アカウントと未連携の人は除外して注記する。
  */
 const totalReply = (viewer, getOption) => {
   const month = resolveMonth(getOption('month'))
@@ -250,7 +249,6 @@ const totalReply = (viewer, getOption) => {
   for (const discordId of discordIds) {
     const member = findUserByDiscordId(discordId)
     if (!member) notes.push(`<@${discordId}> は未連携のため除外しました`)
-    else if (member.id !== viewer.id && !member.share_enabled) notes.push(`<@${discordId}> は非公開のため除外しました`)
     else userIds.push(member.id)
   }
   if (discordIds.length > 0 && userIds.length === 0) {

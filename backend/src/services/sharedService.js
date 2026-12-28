@@ -1,22 +1,22 @@
 import { getDb } from '../db.js'
-import { AppError, notFoundError, validationError } from '../utils/errors.js'
+import { notFoundError, validationError } from '../utils/errors.js'
 import { isValidDate } from '../utils/date.js'
 import { assertMonth, toEntry } from './entryService.js'
 import { findUserById } from './userService.js'
 
 /**
- * 「みんなの収支」で選べるユーザー: 公開設定がオンの人と自分自身。
+ * 「みんなの収支」で選べるユーザー: 登録している全員（自分を含む）。
  */
 export const listShareableUsers = (viewerId) =>
   getDb()
-    .prepare('SELECT id, name FROM users WHERE share_enabled = 1 OR id = ? ORDER BY name ASC')
-    .all(viewerId)
+    .prepare('SELECT id, name FROM users ORDER BY name ASC')
+    .all()
     .map((row) => ({ id: row.id, name: row.name, isSelf: row.id === viewerId }))
 
 /**
  * 集計対象のユーザーを決める。
- *   userIds が空 → 全員（公開しているユーザーと自分）
- *   userIds あり → その人たち。自分以外で非公開の人が含まれていればエラー
+ *   userIds が空 → 全員
+ *   userIds あり → その人たち
  */
 export const resolveTargetUsers = (viewerId, userIds) => {
   const ids = [...new Set((userIds ?? []).filter(Boolean))]
@@ -25,9 +25,6 @@ export const resolveTargetUsers = (viewerId, userIds) => {
   return ids.map((id) => {
     const user = findUserById(id)
     if (!user) throw notFoundError('User not found')
-    if (user.id !== viewerId && !user.share_enabled) {
-      throw new AppError(403, 'USER_NOT_SHARED', `${user.name} does not share their records`)
-    }
     return { id: user.id, name: user.name, isSelf: user.id === viewerId }
   })
 }

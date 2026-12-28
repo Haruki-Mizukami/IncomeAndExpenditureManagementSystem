@@ -7,6 +7,4 @@ export const authService = {
   register: async (payload: RegisterRequest) =>
     (await apiClient.post<AuthResponse>('/auth/register', payload)).data,
   me: async () => (await apiClient.get<User>('/auth/me')).data,
-  updateSettings: async (settings: Pick<User, 'shareEnabled'>) =>
-    (await apiClient.patch<User>('/auth/me', settings)).data,
 }

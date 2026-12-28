@@ -11,7 +11,7 @@ const COMMANDS: [string, string][] = [
   ['/summary month:2026-12', '月の収支と項目別の内訳'],
   ['/day date:2026-12-24', '指定日の明細'],
   ['/undo', '最後に記録したものを取り消し'],
-  ['/total', '公開中の全員の収支を合算（user1〜user5 でメンバー指定も可）'],
+  ['/total', '全員の収支を合算（user1〜user5 でメンバー指定も可）'],
 ]
 
 /** Discord 連携: ワンタイムコードを発行し、Discord で /link を実行してもらう */

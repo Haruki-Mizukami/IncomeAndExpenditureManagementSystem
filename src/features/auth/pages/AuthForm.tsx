@@ -56,6 +56,11 @@ export const AuthForm = ({ mode }: { mode: Mode }) => {
               autoComplete={isRegister ? 'new-password' : 'current-password'}
             />
           </Field>
+          {isRegister && (
+            <p className="text-xs text-slate-500">
+              記録した収支は「みんなの収支」と Discord の /total で、ほかのユーザー全員にも表示されます。
+            </p>
+          )}
           <ErrorMessage message={error} />
           <Button type="submit" disabled={isLoading} className="w-full">
             {isRegister ? '登録する' : 'ログイン'}

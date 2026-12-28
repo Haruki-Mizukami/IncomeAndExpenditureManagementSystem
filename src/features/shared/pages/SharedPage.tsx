@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Card, ErrorMessage } from '@/shared/components'
 import { useScrollIntoViewOnMobile } from '@/shared/hooks/useScrollIntoViewOnMobile'
-import { useAuthStore } from '@/features/auth/store/authStore'
 import { CalendarGrid } from '@/features/entries/components/CalendarGrid'
 import { ItemBreakdown } from '@/features/entries/components/ItemBreakdown'
 import { MonthNav } from '@/features/entries/components/MonthNav'
@@ -23,11 +22,9 @@ export const SharedPage = () => {
   const month = isValidMonth(monthParam) ? monthParam : currentMonth()
   const today = todayString()
 
-  const { user, setShareEnabled } = useAuthStore()
   const { users, selectedIds, summary, dayEntries, isLoading, error, fetchUsers, toggleUser, selectAll, fetchSummary, fetchDay } =
     useSharedStore()
   const [selectedDate, setSelectedDate] = useState(today)
-  const [settingError, setSettingError] = useState<string | null>(null)
   const [dayPanelRef, scrollToDayPanel] = useScrollIntoViewOnMobile<HTMLDivElement>()
 
   const selectDate = (date: string) => {
@@ -56,17 +53,6 @@ export const SharedPage = () => {
     setSelectedDate(next === currentMonth() ? today : `${next}-01`)
   }
 
-  const toggleShare = async (enabled: boolean) => {
-    setSettingError(null)
-    try {
-      await setShareEnabled(enabled)
-      await fetchUsers()
-      await fetchSummary(month)
-    } catch {
-      setSettingError('設定の変更に失敗しました')
-    }
-  }
-
   const memberCount = summary?.users.length ?? 0
   const caption = selectedIds.length === 0 ? `全員（${memberCount} 人）の合算` : `${memberCount} 人の合算`
 
@@ -74,17 +60,8 @@ export const SharedPage = () => {
     <div className="space-y-4">
       <MonthNav month={month} onChange={changeMonth} caption={caption} />
 
-      <Card className="space-y-3">
+      <Card>
         <MemberSelector users={users} selectedIds={selectedIds} onToggle={toggleUser} onSelectAll={selectAll} />
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          <input
-            type="checkbox"
-            checked={user?.shareEnabled ?? true}
-            onChange={(e) => toggleShare(e.target.checked)}
-          />
-          自分の収支をほかのユーザーに公開する（オフにすると、ほかの人の「みんなの収支」と Discord の /total に含まれません）
-        </label>
-        <ErrorMessage message={settingError} />
       </Card>
 
       <ErrorMessage message={error} />

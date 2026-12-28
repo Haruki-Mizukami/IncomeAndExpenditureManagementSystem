@@ -77,7 +77,7 @@ export const commands = [
   base('undo', '最後に記録した収支を取り消します'),
   TOTAL_USER_OPTIONS.reduce(
     (builder, key, i) =>
-      builder.addUserOption((o) => o.setName(key).setDescription(`合算するメンバー ${i + 1}（全員省略で公開中の全員）`)),
+      builder.addUserOption((o) => o.setName(key).setDescription(`合算するメンバー ${i + 1}（全員省略で全員）`)),
     base('total', '全員または指定したメンバーの収支を合算して表示します').addStringOption(monthOption),
   ),
 ]

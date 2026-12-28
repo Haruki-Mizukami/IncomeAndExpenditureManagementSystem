@@ -10,8 +10,6 @@ CREATE TABLE IF NOT EXISTS users (
   email           TEXT NOT NULL UNIQUE,
   password_hash   TEXT NOT NULL,
   discord_user_id TEXT UNIQUE,
-  -- 1: 他のユーザーが「みんなの収支」で自分の記録を見られる
-  share_enabled   INTEGER NOT NULL DEFAULT 1,
   created_at      TEXT NOT NULL
 );
 
@@ -61,11 +59,12 @@ export const openDb = (file) => {
   return db
 }
 
-/** 既存 DB に後から追加した列を足す */
+/** 既存 DB を今のスキーマに合わせる */
 const migrate = (db) => {
   const columns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name)
-  if (!columns.includes('share_enabled')) {
-    db.exec('ALTER TABLE users ADD COLUMN share_enabled INTEGER NOT NULL DEFAULT 1')
+  // 以前の「収支を公開する」設定。今は全員の収支が常に「みんなの収支」に含まれるので使わない
+  if (columns.includes('share_enabled')) {
+    db.exec('ALTER TABLE users DROP COLUMN share_enabled')
   }
 }
 
