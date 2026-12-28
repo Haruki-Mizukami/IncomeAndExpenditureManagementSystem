@@ -114,7 +114,7 @@ export const DiscordLinkPage = () => {
           {COMMANDS.map(([cmd, desc]) => (
             <div key={cmd}>
               <dt>
-                <code className="rounded bg-slate-100 px-1">{cmd}</code>
+                <code className="break-all rounded bg-slate-100 px-1">{cmd}</code>
               </dt>
               <dd className="ml-1 text-slate-500">{desc}</dd>
             </div>

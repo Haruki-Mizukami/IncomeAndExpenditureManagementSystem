@@ -24,7 +24,7 @@ export const SharedDayPanel = ({ date, entries }: { date: string; entries: Share
           {entries.map((e) => (
             <li key={e.id} className="flex items-center gap-2 py-2">
               <div className="min-w-0 flex-1">
-                <p className="text-sm">
+                <p className="break-words text-sm">
                   <span className="mr-1 rounded bg-slate-100 px-1.5 text-xs text-slate-600">{e.userName}</span>
                   <span className="font-medium">{e.item}</span>
                 </p>
@@ -33,7 +33,7 @@ export const SharedDayPanel = ({ date, entries }: { date: string; entries: Share
                   {e.memo && ` ・ ${e.memo}`}
                 </p>
               </div>
-              <span className={`text-sm font-semibold tabular-nums ${balanceClass(e.balance)}`}>{formatSignedYen(e.balance)}</span>
+              <span className={`shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums ${balanceClass(e.balance)}`}>{formatSignedYen(e.balance)}</span>
             </li>
           ))}
         </ul>

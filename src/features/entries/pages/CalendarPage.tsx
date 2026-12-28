@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ErrorMessage } from '@/shared/components'
+import { useScrollIntoViewOnMobile } from '@/shared/hooks/useScrollIntoViewOnMobile'
 import { useItemsStore } from '@/features/items/store/itemsStore'
 import { CalendarGrid } from '../components/CalendarGrid'
 import { DayPanel } from '../components/DayPanel'
@@ -23,6 +24,12 @@ export const CalendarPage = () => {
   const fetchItems = useItemsStore((s) => s.fetchItems)
   const itemsError = useItemsStore((s) => s.error)
   const [selectedDate, setSelectedDate] = useState<string>(today)
+  const [dayPanelRef, scrollToDayPanel] = useScrollIntoViewOnMobile<HTMLDivElement>()
+
+  const selectDate = (date: string) => {
+    setSelectedDate(date)
+    scrollToDayPanel()
+  }
 
   useEffect(() => {
     fetchMonth(month)
@@ -46,18 +53,28 @@ export const CalendarPage = () => {
       <ErrorMessage message={error ?? itemsError} />
       <SummaryCards summary={summary} />
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-        <div className={`space-y-4 ${isLoading ? 'opacity-60' : ''}`}>
-          <CalendarGrid
-            month={month}
-            daily={summary?.month === month ? summary.daily : {}}
-            selectedDate={visibleDate}
-            today={today}
-            onSelectDate={setSelectedDate}
-          />
-          <ItemBreakdown summary={summary} />
+      {/*
+        スマホ: カレンダー → 選んだ日 → 項目別 の順に縦に並べる（contents で子要素を並び替え対象にする）
+        PC（lg 以上）: 左にカレンダーと項目別、右に選んだ日
+      */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[1fr_380px] lg:items-start">
+        <div className={`contents lg:block lg:space-y-4 ${isLoading ? '[&>*]:opacity-60' : ''}`}>
+          <div className="order-1">
+            <CalendarGrid
+              month={month}
+              daily={summary?.month === month ? summary.daily : {}}
+              selectedDate={visibleDate}
+              today={today}
+              onSelectDate={selectDate}
+            />
+          </div>
+          <div className="order-3">
+            <ItemBreakdown summary={summary} />
+          </div>
         </div>
-        <DayPanel date={visibleDate} />
+        <div ref={dayPanelRef} className="order-2 scroll-mt-16">
+          <DayPanel date={visibleDate} />
+        </div>
       </div>
     </div>
   )

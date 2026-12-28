@@ -62,7 +62,7 @@ export const ItemsPage = () => {
                   {item.name}
                   <span className="ml-2 text-xs text-slate-400">{item.useCount} 回</span>
                 </span>
-                <Button variant="ghost" className="px-2 py-1 text-xs text-red-600" onClick={() => handleRemove(item.id, item.name)}>
+                <Button variant="dangerGhost" className="px-2 py-2 text-xs" onClick={() => handleRemove(item.id, item.name)}>
                   削除
                 </Button>
               </li>

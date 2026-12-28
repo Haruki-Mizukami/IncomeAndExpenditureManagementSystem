@@ -47,7 +47,7 @@ export const DayPanel = ({ date }: { date: string }) => {
           {dayEntries.map((entry) => (
             <li key={entry.id} className="flex items-center gap-2 py-2">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">
+                <p className="break-words text-sm font-medium">
                   {entry.item}
                   {entry.source === 'discord' && (
                     <span className="ml-1 rounded bg-indigo-100 px-1 text-[10px] font-normal text-indigo-700">Discord</span>
@@ -58,13 +58,13 @@ export const DayPanel = ({ date }: { date: string }) => {
                   {entry.memo && ` ・ ${entry.memo}`}
                 </p>
               </div>
-              <span className={`text-sm font-semibold tabular-nums ${balanceClass(entry.balance)}`}>
+              <span className={`shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums ${balanceClass(entry.balance)}`}>
                 {formatSignedYen(entry.balance)}
               </span>
-              <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setEditing(entry)}>
+              <Button variant="ghost" className="shrink-0 px-2 py-2 text-xs" onClick={() => setEditing(entry)}>
                 編集
               </Button>
-              <Button variant="ghost" className="px-2 py-1 text-xs text-red-600" onClick={() => handleDelete(entry)}>
+              <Button variant="dangerGhost" className="shrink-0 px-2 py-2 text-xs" onClick={() => handleDelete(entry)}>
                 削除
               </Button>
             </li>

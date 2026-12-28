@@ -1,4 +1,4 @@
-import { balanceClass, buildMonthGrid, formatSignedYen, formatYen } from '../utils/calendar'
+import { balanceClass, buildMonthGrid, formatCompactSignedYen, formatSignedYen, formatYen } from '../utils/calendar'
 import type { Totals } from '../types'
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土']
@@ -31,7 +31,7 @@ export const CalendarGrid = ({ month, daily, selectedDate, today, onSelectDate }
         {weeks.map((week, w) => (
           <div role="row" key={w} className="grid grid-cols-7 border-b border-slate-100 last:border-b-0">
             {week.map((date, i) => {
-              if (!date) return <div key={i} className="min-h-20 bg-slate-50/50" />
+              if (!date) return <div key={i} className="min-h-16 bg-slate-50/50 sm:min-h-20" />
               const totals = daily[date]
               const isSelected = date === selectedDate
               const isToday = date === today
@@ -43,7 +43,7 @@ export const CalendarGrid = ({ month, daily, selectedDate, today, onSelectDate }
                   aria-selected={isSelected}
                   aria-label={date}
                   onClick={() => onSelectDate(date)}
-                  className={`min-h-20 border-l border-slate-100 p-1 text-left align-top transition-colors first:border-l-0 hover:bg-blue-50 sm:p-2 ${
+                  className={`min-h-16 border-l border-slate-100 p-1 text-left align-top transition-colors first:border-l-0 hover:bg-blue-50 sm:min-h-20 sm:p-2 ${
                     isSelected ? 'bg-blue-50 ring-2 ring-inset ring-blue-500' : ''
                   }`}
                 >
@@ -56,7 +56,13 @@ export const CalendarGrid = ({ month, daily, selectedDate, today, onSelectDate }
                   </span>
                   {totals && (
                     <>
-                      <span className={`block truncate text-[11px] font-semibold sm:text-sm ${balanceClass(totals.balance)}`}>
+                      {/* スマホは「+1.5万」の短い表記、sm 以上は正式な金額 */}
+                      <span
+                        className={`block truncate text-[11px] font-semibold tracking-tight sm:hidden ${balanceClass(totals.balance)}`}
+                      >
+                        {formatCompactSignedYen(totals.balance)}
+                      </span>
+                      <span className={`hidden truncate text-sm font-semibold sm:block ${balanceClass(totals.balance)}`}>
                         {formatSignedYen(totals.balance)}
                       </span>
                       <span className="hidden truncate text-[10px] text-slate-400 md:block">

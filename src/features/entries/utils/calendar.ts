@@ -58,3 +58,9 @@ export const recoveryRate = (spent: number, recovered: number) =>
 /** 収支の色（Tailwind クラス） */
 export const balanceClass = (balance: number) =>
   balance > 0 ? 'text-green-600' : balance < 0 ? 'text-red-600' : 'text-slate-500'
+
+const compactYen = new Intl.NumberFormat('ja-JP', { notation: 'compact', maximumFractionDigits: 1 })
+
+/** スマホのカレンダー用の短い表記: 15000 -> "+1.5万", -118500 -> "-11.9万", 0 -> "±0" */
+export const formatCompactSignedYen = (amount: number) =>
+  amount === 0 ? '±0' : `${amount < 0 ? '-' : '+'}${compactYen.format(Math.abs(amount))}`

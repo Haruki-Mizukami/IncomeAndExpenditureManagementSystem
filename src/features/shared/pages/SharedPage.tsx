@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Card, ErrorMessage } from '@/shared/components'
+import { useScrollIntoViewOnMobile } from '@/shared/hooks/useScrollIntoViewOnMobile'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { CalendarGrid } from '@/features/entries/components/CalendarGrid'
 import { ItemBreakdown } from '@/features/entries/components/ItemBreakdown'
@@ -27,6 +28,12 @@ export const SharedPage = () => {
     useSharedStore()
   const [selectedDate, setSelectedDate] = useState(today)
   const [settingError, setSettingError] = useState<string | null>(null)
+  const [dayPanelRef, scrollToDayPanel] = useScrollIntoViewOnMobile<HTMLDivElement>()
+
+  const selectDate = (date: string) => {
+    setSelectedDate(date)
+    scrollToDayPanel()
+  }
 
   const visibleDate = selectedDate.startsWith(month) ? selectedDate : `${month}-01`
   const selectionKey = selectedIds.join(',')
@@ -83,19 +90,28 @@ export const SharedPage = () => {
       <ErrorMessage message={error} />
       <SummaryCards summary={summary} />
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-        <div className={`space-y-4 ${isLoading ? 'opacity-60' : ''}`}>
-          <CalendarGrid
-            month={month}
-            daily={summary?.month === month ? summary.daily : {}}
-            selectedDate={visibleDate}
-            today={today}
-            onSelectDate={setSelectedDate}
-          />
-          <MemberRanking members={summary?.users ?? []} />
-          <ItemBreakdown summary={summary} />
+      {/* スマホ: カレンダー → 選んだ日 → メンバー別 → 項目別。PC: 左に集計、右に選んだ日 */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[1fr_380px] lg:items-start">
+        <div className={`contents lg:block lg:space-y-4 ${isLoading ? '[&>*]:opacity-60' : ''}`}>
+          <div className="order-1">
+            <CalendarGrid
+              month={month}
+              daily={summary?.month === month ? summary.daily : {}}
+              selectedDate={visibleDate}
+              today={today}
+              onSelectDate={selectDate}
+            />
+          </div>
+          <div className="order-3">
+            <MemberRanking members={summary?.users ?? []} />
+          </div>
+          <div className="order-4">
+            <ItemBreakdown summary={summary} />
+          </div>
         </div>
-        <SharedDayPanel date={visibleDate} entries={dayEntries} />
+        <div ref={dayPanelRef} className="order-2 scroll-mt-16">
+          <SharedDayPanel date={visibleDate} entries={dayEntries} />
+        </div>
       </div>
     </div>
   )

@@ -3,6 +3,7 @@ import {
   buildMonthGrid,
   formatMonthLabel,
   formatSignedYen,
+  formatCompactSignedYen,
   formatYen,
   recoveryRate,
   isValidMonth,
@@ -46,5 +47,13 @@ describe('calendar utils', () => {
     expect(formatSignedYen(0)).toBe('+¥0')
     expect(recoveryRate(0, 100)).toBeNull()
     expect(recoveryRate(3000, 1000)).toBe(33.3)
+  })
+
+  it('formats compact amounts for small screens', () => {
+    expect(formatCompactSignedYen(0)).toBe('±0')
+    expect(formatCompactSignedYen(980)).toBe('+980')
+    expect(formatCompactSignedYen(15000)).toBe('+1.5万')
+    expect(formatCompactSignedYen(-118500)).toBe('-11.9万')
+    expect(formatCompactSignedYen(1500000)).toBe('+150万')
   })
 })
