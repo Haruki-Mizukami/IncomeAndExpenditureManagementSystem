@@ -2,6 +2,7 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { openDb, setDb } from '../src/db.js'
 import { createApp } from '../src/app.js'
+import { createInvite, INVITE_TTL_MS } from '../src/services/inviteService.js'
 
 let server
 let baseUrl
@@ -19,9 +20,9 @@ const request = async (method, path, { token, body } = {}) => {
   return { status: res.status, body: text ? JSON.parse(text) : null }
 }
 
-const register = async (email) => {
+const register = async (loginId) => {
   const res = await request('POST', '/api/auth/register', {
-    body: { name: email.split('@')[0], email, password: 'password123' },
+    body: { token: createInvite(loginId).token, name: loginId, password: 'password123' },
   })
   assert.equal(res.status, 201)
   return res.body.token
@@ -39,26 +40,63 @@ beforeEach(() => setDb(openDb(':memory:')))
 
 describe('auth', () => {
   it('registers, logs in and returns me', async () => {
-    await register('alice@example.com')
+    await register('alice')
     const login = await request('POST', '/api/auth/login', {
-      body: { email: 'ALICE@example.com', password: 'password123' },
+      body: { loginId: 'ALICE', password: 'password123' },
     })
     assert.equal(login.status, 200)
     assert.equal(login.body.user.discordLinked, false)
     assert.equal(login.body.user.passwordHash, undefined)
 
     const me = await request('GET', '/api/auth/me', { token: login.body.token })
-    assert.equal(me.body.email, 'alice@example.com')
+    assert.equal(me.body.loginId, 'alice')
   })
 
-  it('rejects duplicate email and wrong password', async () => {
-    await register('alice@example.com')
-    const dup = await request('POST', '/api/auth/register', {
-      body: { name: 'a', email: 'alice@example.com', password: 'password123' },
-    })
-    assert.equal(dup.status, 409)
+  it('refuses to register without a valid invite', async () => {
+    const expired = createInvite('alice', Date.now() - INVITE_TTL_MS - 1000).token
+    for (const body of [{}, { loginId: 'alice' }, { token: 'unknown' }, { token: expired }]) {
+      const res = await request('POST', '/api/auth/register', {
+        body: { name: 'a', password: 'password123', ...body },
+      })
+      assert.equal(res.status, 400)
+      assert.equal(res.body.error.code, 'INVALID_INVITE')
+    }
+  })
+
+  it('uses an invite once, with the login ID it was issued for', async () => {
+    const { token } = createInvite('Alice')
+    const invite = await request('POST', '/api/auth/invite', { body: { token } })
+    assert.equal(invite.body.loginId, 'alice')
+
+    // パスワードが短くて失敗しても、招待は残る
+    const signup = (password) =>
+      request('POST', '/api/auth/register', { body: { token, loginId: 'mallory', name: 'A', password } })
+    assert.equal((await signup('short')).body.error.code, 'VALIDATION_ERROR')
+
+    const results = await Promise.all([signup('password123'), signup('password123')])
+    const created = results.filter((r) => r.status === 201)
+    assert.equal(created.length, 1)
+    assert.equal(created[0].body.user.loginId, 'alice')
+    // 処理の重なり方によって、招待が使用済み（400）か ID が使用済み（409）になる
+    assert.ok([400, 409].includes(results.find((r) => r.status !== 201).status))
+    assert.equal((await request('POST', '/api/auth/invite', { body: { token } })).status, 400)
+  })
+
+  it('replaces an unused invite and rejects taken or malformed IDs', async () => {
+    const old = createInvite('alice').token
+    createInvite('alice')
+    assert.equal((await request('POST', '/api/auth/invite', { body: { token: old } })).status, 400)
+    await register('alice')
+    assert.throws(() => createInvite('ALICE'), { code: 'LOGIN_ID_EXISTS' })
+    for (const id of [undefined, '', 'ab', 'a b c', 'a@b.example']) {
+      assert.throws(() => createInvite(id), { code: 'VALIDATION_ERROR' })
+    }
+  })
+
+  it('rejects a wrong password', async () => {
+    await register('alice')
     const bad = await request('POST', '/api/auth/login', {
-      body: { email: 'alice@example.com', password: 'wrong-password' },
+      body: { loginId: 'alice', password: 'wrong-password' },
     })
     assert.equal(bad.status, 401)
     assert.equal(bad.body.error.code, 'INVALID_CREDENTIALS')
@@ -72,7 +110,7 @@ describe('auth', () => {
 
 describe('entries', () => {
   it('creates, lists, summarizes, updates and deletes', async () => {
-    const token = await register('alice@example.com')
+    const token = await register('alice')
     const first = await request('POST', '/api/entries', {
       token,
       body: { item: 'A店', spent: 10000, recovered: 25000, date: '2026-12-01' },
@@ -117,7 +155,7 @@ describe('entries', () => {
   })
 
   it('validates input', async () => {
-    const token = await register('alice@example.com')
+    const token = await register('alice')
     for (const body of [
       { item: '', spent: 1, recovered: 0, date: '2026-12-01' },
       { item: 'x', spent: 0, recovered: 0, date: '2026-12-01' },
@@ -134,8 +172,8 @@ describe('entries', () => {
   })
 
   it('isolates data between users', async () => {
-    const alice = await register('alice@example.com')
-    const bob = await register('bob@example.com')
+    const alice = await register('alice')
+    const bob = await register('bob')
     const entry = await request('POST', '/api/entries', {
       token: alice,
       body: { item: 'A店', spent: 500, recovered: 0, date: '2026-12-01' },
@@ -153,8 +191,8 @@ describe('entries', () => {
 
 describe('items', () => {
   it('registers items per user, ordered by usage', async () => {
-    const alice = await register('alice@example.com')
-    const bob = await register('bob@example.com')
+    const alice = await register('alice')
+    const bob = await register('bob')
 
     const a = await request('POST', '/api/items', { token: alice, body: { name: ' A店 ' } })
     assert.equal(a.status, 201)
@@ -184,7 +222,7 @@ describe('items', () => {
 
 describe('discord link', () => {
   it('issues a link code and unlinks', async () => {
-    const token = await register('alice@example.com')
+    const token = await register('alice')
     const res = await request('POST', '/api/discord/link-code', { token })
     assert.equal(res.status, 201)
     assert.match(res.body.code, /^[A-Z2-9]{8}$/)

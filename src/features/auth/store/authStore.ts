@@ -19,8 +19,9 @@ type AuthState = {
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
-  INVALID_CREDENTIALS: 'メールアドレスまたはパスワードが正しくありません',
-  EMAIL_EXISTS: 'このメールアドレスはすでに使用されています',
+  INVALID_CREDENTIALS: 'ID またはパスワードが正しくありません',
+  LOGIN_ID_EXISTS: 'この ID はすでに登録されています',
+  INVALID_INVITE: '招待 URL が使用済みか期限切れです。管理者に再発行を依頼してください',
 }
 
 /** ログイン失敗が続いて止められたときの案内（Retry-After から待ち時間を出す） */

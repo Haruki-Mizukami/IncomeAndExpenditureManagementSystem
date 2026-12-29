@@ -47,6 +47,18 @@ npm run dev          # Web      http://localhost:5173
 
 データは `backend/data/app.db`（SQLite ファイル）に保存されます。消すと全データが初期化されます。バックアップは `npm run backup` で `backend/backups/` に作れます（サーバーを動かしたままで構いません）。
 
+### ユーザーを招待する
+
+アカウントは招待制です。管理者が ID（半角英小文字・数字・`_`・`-` の 3〜32 文字）を決めて、招待 URL を発行します。
+
+```bash
+npm run invite -- taro
+```
+
+表示された URL を本人に送ると、本人が名前とパスワードを決めて登録できます。URL は 7 日間有効で、1 回だけ使えます。同じ ID で発行し直すと、前の URL は使えなくなります。URL を知っている人は誰でもその ID で登録できるので、本人だけに届く方法で送ってください。
+
+URL の先頭には `WEB_BASE_URL` が使われます。
+
 ### 環境変数
 
 バックエンドの設定は `backend/.env` に書きます。
@@ -59,7 +71,7 @@ npm run dev          # Web      http://localhost:5173
 | `CORS_ORIGIN` | `http://localhost:5173` | Web を API と別のオリジンで配信する場合の許可オリジン |
 | `DB_PATH` | `./data/app.db` | SQLite ファイルのパス（`backend/` からの相対パス） |
 | `WEB_DIST_DIR` | `../dist`（リポジトリ直下の `dist/`） | ビルド済み Web 画面の場所。ここに `index.html` があれば、バックエンドが Web 画面も配信する |
-| `WEB_BASE_URL` | `http://localhost:5173` | Discord の返信に載せる Web 画面のリンク先 |
+| `WEB_BASE_URL` | `http://localhost:5173` | Discord の返信に載せる Web 画面のリンク先。招待 URL にも使う |
 | `TZ_NAME` | `Asia/Tokyo` | Discord で日付や月を省略したときの「今日」「今月」を決めるタイムゾーン |
 | `DISCORD_TOKEN` / `DISCORD_CLIENT_ID` / `DISCORD_GUILD_ID` | なし | Discord Bot の設定（後述） |
 
@@ -113,7 +125,7 @@ npm run build
 
 ## API
 
-すべて `Authorization: Bearer <JWT>` が必要です（`/auth/register` と `/auth/login` は除く）。JWT の有効期限は 7 日です。
+すべて `Authorization: Bearer <JWT>` が必要です（`/auth/invite`・`/auth/register`・`/auth/login` は除く）。JWT の有効期限は 7 日です。
 
 `/api/entries` と `/api/items` で扱えるのはログインユーザー自身のデータだけです。`/api/shared` では、ほかの全ユーザーの記録も読み取れます（変更はできません）。
 
@@ -121,8 +133,9 @@ npm run build
 
 | Method | Path | 内容 |
 | --- | --- | --- |
-| POST | `/api/auth/register` | 登録（パスワードは 8 文字以上） |
-| POST | `/api/auth/login` | ログイン |
+| POST | `/api/auth/invite` | 招待の確認（`{ token }`）。招待された ID と有効期限を返す |
+| POST | `/api/auth/register` | 招待を使った登録（`{ token, name, password }`。パスワードは 8 文字以上） |
+| POST | `/api/auth/login` | ログイン（`{ loginId, password }`） |
 | GET | `/api/auth/me` | ログイン中のユーザー（`discordLinked` を含む） |
 | GET | `/api/entries?month=YYYY-MM` | 月の記録 |
 | GET | `/api/entries/summary?month=YYYY-MM` | 月の合計、日別、項目別 |
@@ -142,9 +155,11 @@ npm run build
 | 使用金額・回収金額 | 0〜1,000,000,000 円の整数。少なくとも一方は 1 円以上 |
 | メモ | 200 文字まで |
 | 登録できる項目 | 1 ユーザー 100 件まで |
+| ID | 半角英小文字・数字・`_`・`-` の 3〜32 文字（ログイン時は大文字でも可）。招待制にする前からのユーザーは、登録したメールアドレスが ID になる |
+| 招待 URL | 有効期限 7 日、1 回限り |
 | パスワード | 8 文字以上 |
 | Discord 連携コード | 有効期限 10 分、1 回限り |
-| ログインの失敗 | 同じ接続元から同じメールアドレスで 5 回、またはメールアドレスを問わず 20 回失敗すると、最初の失敗から 15 分間ログインできない（429 `TOO_MANY_ATTEMPTS`）。成功するとそのメールアドレスの回数は消える。回数はメモリ上で数えるので、サーバーを再起動すると消える |
+| ログインの失敗 | 同じ接続元から同じ ID で 5 回、または ID を問わず 20 回失敗すると、最初の失敗から 15 分間ログインできない（429 `TOO_MANY_ATTEMPTS`）。成功するとその ID の回数は消える。回数はメモリ上で数えるので、サーバーを再起動すると消える |
 
 ## 本番サーバーへの配置
 
@@ -247,7 +262,16 @@ sudo ufw allow 80,443/tcp
 sudo ufw enable
 ```
 
-### 7. バックアップ
+### 7. ユーザーを招待する
+
+DB ファイルの所有者を変えないよう、サービスと同じユーザーで実行します。
+
+```bash
+cd /srv/iem/backend
+sudo -u iem node src/invite.js taro
+```
+
+### 8. バックアップ
 
 `npm run backup` は、サーバーを動かしたままでも壊れないコピーを `backend/backups/app-日時.db` に作ります（`app.db` を直接コピーすると、書き込み途中の状態になることがあります）。cron で毎日取り、古いものを消す例です（`sudo crontab -u iem -e`）:
 
@@ -267,17 +291,16 @@ npm run build
 sudo systemctl restart iem
 ```
 
-DB の列追加などは起動時に自動で行われます。
+DB の列追加などは起動時に自動で行われます。招待制に変わる版への更新では `users.email` が `login_id` に変わり、前の版では動かなくなるので、先に `npm run backup` でバックアップを取ってください。既存ユーザーは、登録したメールアドレスを ID としてそのままログインできます。
 
 ### 注意
 
 - `JWT_SECRET` を変えると、ログイン中の全ユーザーが再ログインになります。
-- 今は誰でもユーザー登録できます。
 - ログインの失敗回数の制限は、接続元の IP アドレスごとに数えます。Caddy など同じサーバー上のリバースプロキシを通す場合は、プロキシが付ける `X-Forwarded-For` から本当の接続元を取ります。別のサーバーにあるプロキシや CDN を通す場合は、`backend/src/app.js` の `trust proxy` の設定を合わせてください（合わないと、全員が 1 つの接続元として数えられます）。
 
 ## 未対応のこと
 
-- パスワードの再設定、ユーザー名やメールアドレスの変更、退会
+- パスワードの再設定、ユーザー名や ID の変更、退会
 - Discord サーバーのメンバーに限定した「全員」（今の「全員」は、このアプリに登録している全ユーザーです）
 
 ## ディレクトリ
@@ -285,6 +308,7 @@ DB の列追加などは起動時に自動で行われます。
 ```
 backend/src/
   app.js / server.js     Express アプリと起動処理（Bot もここで起動、dist/ があれば Web 画面も配信）
+  invite.js              招待 URL の発行（npm run invite）
   backup.js              DB のバックアップ（npm run backup）
   db.js                  SQLite スキーマと、既存 DB への列追加（起動時に自動実行）
   services/              ユーザー、記録、項目、合算のロジック（API と Bot で共有）
@@ -293,7 +317,7 @@ backend/src/
 backend/test/            バックエンドのテスト（node:test）
 src/
   app/                   ルーター、レイアウト、認証ガード
-  features/auth          ログイン、登録
+  features/auth          ログイン、招待 URL からの登録
   features/entries       カレンダー、記録の入力、集計
   features/items         よく使う項目の管理
   features/shared        みんなの収支（合算表示）

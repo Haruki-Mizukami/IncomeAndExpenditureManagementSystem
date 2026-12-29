@@ -9,7 +9,7 @@ vi.mock('../services/authService', () => ({
 }))
 
 const service = vi.mocked(authService)
-const user = { id: 'u1', name: 'Alice', email: 'a@example.com', discordLinked: false, createdAt: '' }
+const user = { id: 'u1', name: 'Alice', loginId: 'alice', discordLinked: false, createdAt: '' }
 
 describe('authStore', () => {
   beforeEach(() => {
@@ -19,7 +19,7 @@ describe('authStore', () => {
 
   it('logs in and persists the session', async () => {
     service.login.mockResolvedValue({ token: 'jwt', user })
-    await useAuthStore.getState().login({ email: 'a@example.com', password: 'password123' })
+    await useAuthStore.getState().login({ loginId: 'alice', password: 'password123' })
 
     expect(useAuthStore.getState().isAuthenticated).toBe(true)
     expect(localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN)).toBe('jwt')
@@ -35,8 +35,8 @@ describe('authStore', () => {
     })
     service.login.mockRejectedValue(error)
 
-    await expect(useAuthStore.getState().login({ email: 'a', password: 'b' })).rejects.toBe(error)
-    expect(useAuthStore.getState().error).toBe('メールアドレスまたはパスワードが正しくありません')
+    await expect(useAuthStore.getState().login({ loginId: 'a', password: 'b' })).rejects.toBe(error)
+    expect(useAuthStore.getState().error).toBe('ID またはパスワードが正しくありません')
     expect(useAuthStore.getState().isAuthenticated).toBe(false)
   })
 
@@ -50,7 +50,7 @@ describe('authStore', () => {
     })
     service.login.mockRejectedValue(error)
 
-    await expect(useAuthStore.getState().login({ email: 'a', password: 'b' })).rejects.toBe(error)
+    await expect(useAuthStore.getState().login({ loginId: 'a', password: 'b' })).rejects.toBe(error)
     expect(useAuthStore.getState().error).toBe(
       'ログインの失敗が続いたため、一時的にログインできません。約 10 分後にもう一度お試しください',
     )

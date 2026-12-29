@@ -1,11 +1,11 @@
 /**
  * ログイン失敗の回数制限（メモリ上で数える。サーバーを再起動すると数え直し）。
  *
- * - 同じ接続元から同じメールアドレスで maxPerAccount 回失敗すると、そのメールアドレスでのログインを止める
- * - 同じ接続元から（メールアドレスを問わず）maxPerIp 回失敗すると、その接続元からのログインを止める
- * - 止める期間は、最初の失敗から windowMs まで。成功するとそのメールアドレスの回数は消える
+ * - 同じ接続元から同じログイン IDで maxPerAccount 回失敗すると、そのログイン IDでのログインを止める
+ * - 同じ接続元から（ログイン IDを問わず）maxPerIp 回失敗すると、その接続元からのログインを止める
+ * - 止める期間は、最初の失敗から windowMs まで。成功するとそのログイン IDの回数は消える
  *
- * メールアドレスだけで数えないのは、他人が失敗を重ねて本人をログインできなくする嫌がらせを防ぐため。
+ * ログイン IDだけで数えないのは、他人が失敗を重ねて本人をログインできなくする嫌がらせを防ぐため。
  */
 export const LOGIN_THROTTLE_DEFAULTS = {
   maxPerAccount: 5,
@@ -56,9 +56,9 @@ export const createLoginThrottle = (options = {}) => {
 
   return (req, res, next) => {
     const ip = req.ip ?? 'unknown'
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : ''
+    const loginId = typeof req.body?.loginId === 'string' ? req.body.loginId.trim().toLowerCase() : ''
     const ipKey = `ip:${ip}`
-    const accountKey = `account:${ip}:${email}`
+    const accountKey = `account:${ip}:${loginId}`
 
     const wait = Math.max(blockedFor(ipKey, maxPerIp), blockedFor(accountKey, maxPerAccount))
     if (wait > 0) {

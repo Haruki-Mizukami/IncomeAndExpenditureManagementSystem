@@ -11,7 +11,7 @@ const LINK_CODE_TTL_MS = 10 * 60 * 1000
 export const toPublicUser = (row) => ({
   id: row.id,
   name: row.name,
-  email: row.email,
+  loginId: row.login_id,
   discordLinked: Boolean(row.discord_user_id),
   createdAt: row.created_at,
 })
@@ -19,45 +19,48 @@ export const toPublicUser = (row) => ({
 export const findUserById = (id) =>
   getDb().prepare('SELECT * FROM users WHERE id = ?').get(id) ?? null
 
-export const findUserByEmail = (email) =>
-  getDb().prepare('SELECT * FROM users WHERE email = ?').get(normalizeEmail(email)) ?? null
+export const findUserByLoginId = (loginId) =>
+  getDb().prepare('SELECT * FROM users WHERE login_id = ?').get(normalizeLoginId(loginId)) ?? null
 
 export const findUserByDiscordId = (discordUserId) =>
   getDb().prepare('SELECT * FROM users WHERE discord_user_id = ?').get(discordUserId) ?? null
 
-const normalizeEmail = (email) => String(email).toLowerCase().trim()
+export const normalizeLoginId = (loginId) => String(loginId).toLowerCase().trim()
 
-export const createUser = async ({ name, email, password }) => {
-  if (!name || !email || !password) {
-    throw validationError('name, email, password are required')
+export const loginIdExistsError = () =>
+  new AppError(409, 'LOGIN_ID_EXISTS', 'Login ID already exists')
+
+export const createUser = async ({ name, loginId, password }) => {
+  if (!name || !loginId || !password) {
+    throw validationError('name, loginId, password are required')
   }
   if (String(password).length < 8) {
     throw validationError('password must be at least 8 characters')
   }
-  if (findUserByEmail(email)) {
-    throw new AppError(409, 'EMAIL_EXISTS', 'Email already exists')
-  }
+  const passwordHash = await bcrypt.hash(String(password), 10)
+  // 重複の確認から INSERT までに await を挟まない（同時に登録されても 409 で返せる）
+  if (findUserByLoginId(loginId)) throw loginIdExistsError()
 
   const row = {
     id: randomUUID(),
     name: String(name).trim(),
-    email: normalizeEmail(email),
-    password_hash: await bcrypt.hash(String(password), 10),
+    login_id: normalizeLoginId(loginId),
+    password_hash: passwordHash,
     created_at: new Date().toISOString(),
   }
   getDb()
     .prepare(
-      'INSERT INTO users (id, name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)',
+      'INSERT INTO users (id, name, login_id, password_hash, created_at) VALUES (?, ?, ?, ?, ?)',
     )
-    .run(row.id, row.name, row.email, row.password_hash, row.created_at)
+    .run(row.id, row.name, row.login_id, row.password_hash, row.created_at)
   return findUserById(row.id)
 }
 
-export const verifyCredentials = async ({ email, password }) => {
-  if (!email || !password) {
-    throw validationError('email and password are required')
+export const verifyCredentials = async ({ loginId, password }) => {
+  if (!loginId || !password) {
+    throw validationError('loginId and password are required')
   }
-  const user = findUserByEmail(email)
+  const user = findUserByLoginId(loginId)
   const valid = user && (await bcrypt.compare(String(password), user.password_hash))
   if (!valid) {
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid credentials')

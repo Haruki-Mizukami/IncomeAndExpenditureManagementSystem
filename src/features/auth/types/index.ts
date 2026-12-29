@@ -1,18 +1,26 @@
 export type User = {
   id: string
   name: string
-  email: string
+  loginId: string
   discordLinked: boolean
   createdAt: string
 }
 
 export type LoginRequest = {
-  email: string
+  loginId: string
   password: string
 }
 
-export type RegisterRequest = LoginRequest & {
+export type Invite = {
+  loginId: string
+  expiresAt: string
+}
+
+export type RegisterRequest = {
+  /** 招待 URL のトークン */
+  token: string
   name: string
+  password: string
 }
 
 export type AuthResponse = {

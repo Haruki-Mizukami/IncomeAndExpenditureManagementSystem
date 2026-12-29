@@ -3,7 +3,7 @@ import { config } from '../config.js'
 
 /**
  * JWT 認証ミドルウェア
- * Authorization: Bearer <token> を検証し、req.user にペイロード (sub, email, name) を設定する。
+ * Authorization: Bearer <token> を検証し、req.user にペイロード (sub, loginId, name) を設定する。
  */
 export const authMiddleware = (req, res, next) => {
   const authHeader = req.headers.authorization
@@ -20,6 +20,6 @@ export const authMiddleware = (req, res, next) => {
 }
 
 export const createToken = (user) =>
-  jwt.sign({ sub: user.id, email: user.email, name: user.name }, config.jwtSecret, {
+  jwt.sign({ sub: user.id, loginId: user.login_id, name: user.name }, config.jwtSecret, {
     expiresIn: '7d',
   })

@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { openDb, setDb } from '../src/db.js'
 import { createApp } from '../src/app.js'
+import { createInvite } from '../src/services/inviteService.js'
 import { createUser, issueDiscordLinkCode } from '../src/services/userService.js'
 import { createEntry } from '../src/services/entryService.js'
 import { runCommand } from '../src/discord/handlers.js'
@@ -23,7 +24,7 @@ const request = async (method, path, { token, body } = {}) => {
 
 const signup = async (name) => {
   const res = await request('POST', '/api/auth/register', {
-    body: { name, email: `${name.toLowerCase()}@example.com`, password: 'password123' },
+    body: { name, token: createInvite(name).token, password: 'password123' },
   })
   return { token: res.body.token, id: res.body.user.id }
 }
@@ -141,6 +142,9 @@ describe('migration', () => {
     const db = openDb(file)
     const columns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name)
     assert.equal(columns.includes('share_enabled'), false)
+    // メールアドレスはログイン ID として引き継ぐ
+    assert.equal(columns.includes('email'), false)
+    assert.equal(db.prepare('SELECT login_id FROM users').get().login_id, 'old@example.com')
     assert.equal(db.prepare('SELECT name FROM users WHERE id = ?').get('u1').name, 'Old')
     db.close()
     fs.rmSync(file, { force: true })
@@ -156,9 +160,9 @@ describe('/total command', () => {
     runCommand({ name: 'total', getOption: (k) => options[k] ?? null, discordUserId })
 
   it('shows everyone combined publicly, and selected members with notes', async () => {
-    const alice = await createUser({ name: 'Alice', email: 'a@example.com', password: 'password123' })
-    const bob = await createUser({ name: 'Bob', email: 'b@example.com', password: 'password123' })
-    const carol = await createUser({ name: 'Carol', email: 'c@example.com', password: 'password123' })
+    const alice = await createUser({ name: 'Alice', loginId: 'alice', password: 'password123' })
+    const bob = await createUser({ name: 'Bob', loginId: 'bob', password: 'password123' })
+    const carol = await createUser({ name: 'Carol', loginId: 'carol', password: 'password123' })
     linkAs(alice, 'd-alice')
     linkAs(bob, 'd-bob')
     linkAs(carol, 'd-carol')

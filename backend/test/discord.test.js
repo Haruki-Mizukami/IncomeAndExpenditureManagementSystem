@@ -15,7 +15,7 @@ let alice
 
 beforeEach(async () => {
   setDb(openDb(':memory:'))
-  alice = await createUser({ name: 'Alice', email: 'alice@example.com', password: 'password123' })
+  alice = await createUser({ name: 'Alice', loginId: 'alice', password: 'password123' })
 })
 
 const link = (user, discordId) => {
@@ -46,7 +46,7 @@ describe('discord commands', () => {
   })
 
   it('does not let one Discord account link to two users', async () => {
-    const bob = await createUser({ name: 'Bob', email: 'bob@example.com', password: 'password123' })
+    const bob = await createUser({ name: 'Bob', loginId: 'bob', password: 'password123' })
     link(alice, 'discord-1')
     assert.match(link(bob, 'discord-1').content, /別の Web アカウント/)
   })

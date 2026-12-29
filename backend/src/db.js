@@ -7,7 +7,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id              TEXT PRIMARY KEY,
   name            TEXT NOT NULL,
-  email           TEXT NOT NULL UNIQUE,
+  login_id        TEXT NOT NULL UNIQUE,
   password_hash   TEXT NOT NULL,
   discord_user_id TEXT UNIQUE,
   created_at      TEXT NOT NULL
@@ -41,6 +41,13 @@ CREATE TABLE IF NOT EXISTS discord_link_codes (
   user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   expires_at TEXT NOT NULL
 );
+
+-- 未使用の招待。登録が済むと消える
+CREATE TABLE IF NOT EXISTS invites (
+  login_id   TEXT PRIMARY KEY,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL
+);
 `
 
 /**
@@ -54,6 +61,8 @@ export const openDb = (file) => {
   }
   const db = new DatabaseSync(file)
   db.exec('PRAGMA foreign_keys = ON;')
+  // サーバーと招待の発行コマンドが同時に書き込んでも、すぐ失敗せずに待つ
+  db.exec('PRAGMA busy_timeout = 5000;')
   db.exec(SCHEMA)
   migrate(db)
   return db
@@ -65,6 +74,10 @@ const migrate = (db) => {
   // 以前の「収支を公開する」設定。今は全員の収支が常に「みんなの収支」に含まれるので使わない
   if (columns.includes('share_enabled')) {
     db.exec('ALTER TABLE users DROP COLUMN share_enabled')
+  }
+  // 以前はメールアドレスでログインしていた。既存ユーザーはそのメールアドレスを ID として使い続ける
+  if (columns.includes('email')) {
+    db.exec('ALTER TABLE users RENAME COLUMN email TO login_id')
   }
 }
 

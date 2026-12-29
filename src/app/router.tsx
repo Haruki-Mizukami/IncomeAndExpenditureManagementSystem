@@ -8,7 +8,7 @@ import { AppLayout } from './AppLayout'
 import { ProtectedRoute } from './ProtectedRoute'
 
 /**
- * 公開: /login, /register
+ * 公開: /login, /register（招待 URL: /register#トークン）
  * 保護: /calendar（?month=YYYY-MM）, /shared（?month=YYYY-MM）, /items, /discord
  */
 export const router = createBrowserRouter([

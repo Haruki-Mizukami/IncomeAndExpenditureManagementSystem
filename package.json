@@ -8,6 +8,7 @@
     "dev:server": "npm --prefix backend run dev",
     "start:server": "npm --prefix backend run start",
     "discord:deploy": "npm --prefix backend run discord:deploy",
+    "invite": "npm --prefix backend run invite",
     "backup": "npm --prefix backend run backup",
     "build": "tsc -b && vite build",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
