@@ -53,7 +53,6 @@ export const CalendarPage = () => {
 
       <ErrorMessage message={error ?? itemsError} />
       <SummaryCards summary={summary} />
-      <CsvImport onImported={() => fetchMonth(month)} />
 
       {/*
         スマホ: カレンダー → 選んだ日 → 項目別 の順に縦に並べる（contents で子要素を並び替え対象にする）
@@ -74,8 +73,9 @@ export const CalendarPage = () => {
             <ItemBreakdown summary={summary} />
           </div>
         </div>
-        <div ref={dayPanelRef} className="order-2 scroll-mt-16">
+        <div ref={dayPanelRef} className="order-2 scroll-mt-16 space-y-4">
           <DayPanel date={visibleDate} />
+          <CsvImport onImported={() => fetchMonth(month)} />
         </div>
       </div>
     </div>
