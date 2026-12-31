@@ -12,6 +12,7 @@ export const toPublicUser = (row) => ({
   id: row.id,
   name: row.name,
   loginId: row.login_id,
+  isAdmin: Boolean(row.is_admin),
   discordLinked: Boolean(row.discord_user_id),
   createdAt: row.created_at,
 })

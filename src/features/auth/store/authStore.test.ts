@@ -9,7 +9,7 @@ vi.mock('../services/authService', () => ({
 }))
 
 const service = vi.mocked(authService)
-const user = { id: 'u1', name: 'Alice', loginId: 'alice', discordLinked: false, createdAt: '' }
+const user = { id: 'u1', name: 'Alice', loginId: 'alice', isAdmin: false, discordLinked: false, createdAt: '' }
 
 describe('authStore', () => {
   beforeEach(() => {

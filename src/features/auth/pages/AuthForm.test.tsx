@@ -33,7 +33,7 @@ describe('RegisterPage', () => {
     service.invite.mockResolvedValue({ loginId: 'taro', expiresAt: '' })
     service.register.mockResolvedValue({
       token: 'jwt',
-      user: { id: 'u1', name: '太郎', loginId: 'taro', discordLinked: false, createdAt: '' },
+      user: { id: 'u1', name: '太郎', loginId: 'taro', isAdmin: false, discordLinked: false, createdAt: '' },
     })
     renderAt('/register#secret')
 

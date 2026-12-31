@@ -6,6 +6,7 @@ import { SharedPage } from '@/features/shared/pages/SharedPage'
 import { DiscordLinkPage } from '@/features/discord/pages/DiscordLinkPage'
 import { AppLayout } from './AppLayout'
 import { ProtectedRoute } from './ProtectedRoute'
+import { AdminPage } from '@/features/admin/pages/AdminPage'
 
 /**
  * 公開: /login, /register（招待 URL: /register#トークン）
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
       { path: 'shared', element: <SharedPage /> },
       { path: 'items', element: <ItemsPage /> },
       { path: 'discord', element: <DiscordLinkPage /> },
+      { path: 'admin', element: <AdminPage /> },
       { path: '*', element: <Navigate to="/calendar" replace /> },
     ],
   },

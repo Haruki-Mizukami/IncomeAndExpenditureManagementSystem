@@ -264,6 +264,34 @@ sudo ufw enable
 
 ### 7. ユーザーを招待する
 
+#### 管理画面を使う
+
+初代管理者には、登録済みユーザーのログイン ID を VPS で指定します。
+
+```bash
+cd /srv/iem/backend
+sudo -u iem /usr/bin/node src/admin.js miharu
+```
+
+Web 画面を再読み込みすると、管理者だけに「管理」タブが表示されます。
+管理画面では招待 URL の発行、ユーザーの直接登録、表示名・ログイン ID・
+管理者権限の編集、パスワードの再設定ができます。招待から登録したユーザーは
+一般ユーザーになるので、必要に応じて登録後に管理者に変更してください。
+新しいログイン ID は半角小文字・数字・`_`・`-` の 3〜32 文字です。
+以前のメールアドレス形式の ID は変更しなければ継続利用できます。
+最後の管理者は降格できません。パスワード変更時はそのユーザーの既存ログインを
+すべて無効にします。自分のパスワードを変更した場合は再ログインしてください。
+
+管理 API（`/api/admin/users`、`/api/admin/invites`）は、DB の現在の権限を毎回確認します。
+初代管理者は自動で選ばれません。DB の権限・セッション管理用の列は起動時に追加されます。
+
+| Method | Path | 内容（管理者のみ） |
+| --- | --- | --- |
+| GET | `/api/admin/users` | ユーザー一覧 |
+| POST | `/api/admin/users` | 直接登録（`name`, `loginId`, `password`, `isAdmin`） |
+| PUT | `/api/admin/users/:id` | 編集（`name`, `loginId`, `isAdmin`、任意の `password`） |
+| POST | `/api/admin/invites` | 招待 URL 発行（`loginId`） |
+
 DB ファイルの所有者を変えないよう、サービスと同じユーザーで実行します。
 
 ```bash

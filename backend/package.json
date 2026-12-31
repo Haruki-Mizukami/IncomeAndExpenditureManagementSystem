@@ -11,6 +11,7 @@
     "start": "node src/server.js",
     "discord:deploy": "node src/discord/deploy.js",
     "invite": "node src/invite.js",
+    "admin": "node src/admin.js",
     "backup": "node src/backup.js",
     "test": "node --test \"test/**/*.test.js\""
   },

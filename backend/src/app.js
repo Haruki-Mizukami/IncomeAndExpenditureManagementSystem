@@ -10,6 +10,7 @@ import { discordRouter } from './routes/discord.js'
 import { sharedRouter } from './routes/shared.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { createLoginThrottle } from './middleware/loginThrottle.js'
+import { adminRouter } from './routes/admin.js'
 
 /**
  * ビルド済みの Web 画面（dist/）を配信する。
@@ -48,6 +49,7 @@ export const createApp = ({ webDistDir = config.webDistDir, loginThrottle = {} }
 
   app.post('/api/auth/login', createLoginThrottle(loginThrottle))
   app.use('/api/auth', authRouter)
+  app.use('/api/admin', adminRouter)
   app.use('/api/entries', entriesRouter)
   app.use('/api/items', itemsRouter)
   app.use('/api/discord', discordRouter)

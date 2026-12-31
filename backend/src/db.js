@@ -71,6 +71,12 @@ export const openDb = (file) => {
 /** 既存 DB を今のスキーマに合わせる */
 const migrate = (db) => {
   const columns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name)
+  if (!columns.includes('is_admin')) {
+    db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0 CHECK (is_admin IN (0, 1))')
+  }
+  if (!columns.includes('session_version')) {
+    db.exec('ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0')
+  }
   // 以前の「収支を公開する」設定。今は全員の収支が常に「みんなの収支」に含まれるので使わない
   if (columns.includes('share_enabled')) {
     db.exec('ALTER TABLE users DROP COLUMN share_enabled')

@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useEntriesStore } from '@/features/entries/store/entriesStore'
 import { useItemsStore } from '@/features/items/store/itemsStore'
 import { useSharedStore } from '@/features/shared/store/sharedStore'
-import { Button } from '@/shared/components'
+import { Button, ErrorMessage } from '@/shared/components'
+import { getErrorMessage } from '@/shared/services/apiClient'
 
 const Icon = ({ children }: { children: ReactNode }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-6 w-6" aria-hidden="true">
@@ -78,9 +79,23 @@ const mobileNavClass = ({ isActive }: { isActive: boolean }) =>
 export const AppLayout = () => {
   const navigate = useNavigate()
   const { user, logout } = useAuthStore()
+  const refreshUser = useAuthStore((s) => s.refreshUser)
+  const [authError, setAuthError] = useState<string | null>(null)
   const resetEntries = useEntriesStore((s) => s.reset)
   const resetItems = useItemsStore((s) => s.reset)
   const resetShared = useSharedStore((s) => s.reset)
+  const navItems = user?.isAdmin ? [...NAV_ITEMS, {
+    to: '/admin',
+    label: '管理',
+    short: '管理',
+    icon: <Icon><path d="M12 3 4 6v6c0 4 8 9 8 9s8-5 8-9V6Z" /></Icon>,
+  }] : NAV_ITEMS
+
+  useEffect(() => {
+    refreshUser().catch((error: unknown) => {
+      setAuthError(getErrorMessage(error, 'ユーザー情報を確認できませんでした'))
+    })
+  }, [refreshUser])
 
   const handleLogout = () => {
     logout()
@@ -97,7 +112,7 @@ export const AppLayout = () => {
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2">
           <span className="mr-2 whitespace-nowrap font-bold">収支管理</span>
           <nav className="hidden gap-1 md:flex" aria-label="メインメニュー">
-            {NAV_ITEMS.map((item) => (
+            {navItems.map((item) => (
               <NavLink key={item.to} to={item.to} className={desktopNavClass}>
                 {item.label}
               </NavLink>
@@ -114,6 +129,7 @@ export const AppLayout = () => {
 
       {/* スマホでは下部タブバーの高さ分だけ余白を空ける */}
       <main className="mx-auto max-w-6xl px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 md:pb-6 md:pt-6">
+        <ErrorMessage message={authError} />
         <Outlet />
       </main>
 
@@ -121,7 +137,7 @@ export const AppLayout = () => {
         className="fixed inset-x-0 bottom-0 z-20 flex border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         aria-label="メインメニュー（スマホ）"
       >
-        {NAV_ITEMS.map((item) => (
+        {navItems.map((item) => (
           <NavLink key={item.to} to={item.to} className={mobileNavClass}>
             {item.icon}
             {item.short}

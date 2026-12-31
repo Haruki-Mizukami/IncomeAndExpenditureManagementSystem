@@ -2,6 +2,7 @@ export type User = {
   id: string
   name: string
   loginId: string
+  isAdmin: boolean
   discordLinked: boolean
   createdAt: string
 }
