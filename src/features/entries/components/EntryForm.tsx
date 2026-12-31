@@ -138,7 +138,7 @@ export const EntryForm = ({ date, items, initial, onSubmit, onCancel }: Props) =
 
       <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 [&>label]:min-w-0">
         <Field label="日付">
-          <Input type="date" className="min-w-0 max-w-full" required value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
+          <Input type="date" className="entry-date-input block min-w-0 max-w-full appearance-none box-border" required value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
         </Field>
         <Field label="メモ">
           <Input value={memo} maxLength={200} onChange={(e) => setMemo(e.target.value)} />
