@@ -21,13 +21,13 @@ export const DayPanel = ({ date }: { date: string }) => {
   const dayBalance = dayEntries.reduce((sum, e) => sum + e.balance, 0)
 
   const handleDelete = async (entry: Entry) => {
-    if (!window.confirm(`${entry.item}（${formatSignedYen(entry.balance)}）を削除しますか？`)) return
+    if (!window.confirm(`${entry.item ?? '項目なし'}（${formatSignedYen(entry.balance)}）を削除しますか？`)) return
     await deleteEntry(entry.id).catch(() => undefined)
   }
 
   /** 保存後、必要なら項目を登録し、よく使う順を更新する */
   const afterSave = async (input: EntryInput, saveItem: boolean) => {
-    if (saveItem) await addItem(input.item).catch(() => undefined)
+    if (saveItem && input.item) await addItem(input.item).catch(() => undefined)
     else await fetchItems()
   }
 

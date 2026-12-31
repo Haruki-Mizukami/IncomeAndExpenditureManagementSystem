@@ -9,6 +9,9 @@ export const errorHandler = (err, _req, res, _next) => {
   if (err?.type === 'entity.parse.failed') {
     return res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Invalid JSON body' } })
   }
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: '送信データが大きすぎます。CSV は 5 MiB 以下にしてください' } })
+  }
   console.error(err)
   return res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } })
 }

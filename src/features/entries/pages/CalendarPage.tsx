@@ -8,6 +8,7 @@ import { DayPanel } from '../components/DayPanel'
 import { ItemBreakdown } from '../components/ItemBreakdown'
 import { MonthNav } from '../components/MonthNav'
 import { SummaryCards } from '../components/SummaryCards'
+import { CsvImport } from '../components/CsvImport'
 import { useEntriesStore } from '../store/entriesStore'
 import { currentMonth, isValidMonth, todayString } from '../utils/calendar'
 
@@ -52,6 +53,7 @@ export const CalendarPage = () => {
 
       <ErrorMessage message={error ?? itemsError} />
       <SummaryCards summary={summary} />
+      <CsvImport onImported={() => fetchMonth(month)} />
 
       {/*
         スマホ: カレンダー → 選んだ日 → 項目別 の順に縦に並べる（contents で子要素を並び替え対象にする）

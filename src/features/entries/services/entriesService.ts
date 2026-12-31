@@ -10,4 +10,8 @@ export const entriesService = {
   remove: async (id: string) => {
     await apiClient.delete(`/entries/${id}`)
   },
+  importCsv: async (csv: string) =>
+    (await apiClient.post<{ imported: number; skipped: number; total: number }>(
+      '/entries/import', { csv }, { timeout: 60000 },
+    )).data,
 }

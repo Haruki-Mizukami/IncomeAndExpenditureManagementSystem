@@ -17,7 +17,7 @@ export const ItemBreakdown = ({ summary }: { summary: { byItem: ItemTotals[] } |
         <>
           <ul className="divide-y divide-slate-100 sm:hidden" aria-label="項目別の収支">
             {rows.map((row) => (
-              <li key={row.item} className="py-2">
+              <li key={JSON.stringify(row.item)} className="py-2">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="min-w-0 break-words text-sm font-medium">{row.item}</span>
                   <span className={`shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums ${balanceClass(row.balance)}`}>
@@ -43,7 +43,7 @@ export const ItemBreakdown = ({ summary }: { summary: { byItem: ItemTotals[] } |
             </thead>
             <tbody className="tabular-nums">
               {rows.map((row) => (
-                <tr key={row.item} className="border-b border-slate-100 last:border-b-0">
+                <tr key={JSON.stringify(row.item)} className="border-b border-slate-100 last:border-b-0">
                   <td className="py-1.5">{row.item}</td>
                   <td className="py-1.5 text-right text-slate-500">{row.count}</td>
                   <td className="whitespace-nowrap py-1.5 pl-2 text-right">{formatYen(row.spent)}</td>

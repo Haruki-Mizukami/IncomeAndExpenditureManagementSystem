@@ -39,6 +39,37 @@ describe('CalendarGrid', () => {
 })
 
 describe('EntryForm', () => {
+  it('edits long imported machine names without truncating or offering to register them as an item', async () => {
+    const item = '機'.repeat(31)
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(<EntryForm date="2026-12-28" items={[]} onSubmit={onSubmit} initial={{
+      id: 'csv', item, spent: 7000, recovered: 28000, balance: 21000,
+      memo: '', date: '2026-12-28', source: 'csv', createdAt: '',
+    }} />)
+    expect(screen.getByLabelText('項目')).toHaveValue(item)
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('メモ'), '編集')
+    await userEvent.click(screen.getByRole('button', { name: '更新' }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      { item, spent: 7000, recovered: 28000, memo: '編集', date: '2026-12-28' },
+      { saveItem: false },
+    )
+  })
+
+  it('keeps a missing CSV item null when editing other fields', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    render(<EntryForm date="2026-12-28" items={[]} onSubmit={onSubmit} initial={{
+      id: 'csv', item: null, spent: 7000, recovered: 28000, balance: 21000,
+      memo: '', date: '2026-12-28', source: 'csv', createdAt: '',
+    }} />)
+    await userEvent.type(screen.getByLabelText('メモ'), '編集')
+    await userEvent.click(screen.getByRole('button', { name: '更新' }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      { item: null, spent: 7000, recovered: 28000, memo: '編集', date: '2026-12-28' },
+      { saveItem: false },
+    )
+  })
+
   it('fills the item from a registered item and submits spent/recovered', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     render(<EntryForm date="2026-12-24" items={items} onSubmit={onSubmit} />)

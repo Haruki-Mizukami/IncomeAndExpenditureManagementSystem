@@ -41,6 +41,7 @@ export const createApp = ({ webDistDir = config.webDistDir, loginThrottle = {} }
   app.set('trust proxy', 'loopback')
 
   app.use(cors({ origin: config.corsOrigin, credentials: true }))
+  app.use('/api/entries/import', express.json({ limit: '11mb' }))
   app.use(express.json())
 
   app.get('/api/health', (_req, res) => {

@@ -1,14 +1,14 @@
 /** 収支の記録（収支 = 回収金額 - 使用金額） */
 export type Entry = {
   id: string
-  item: string
+  item: string | null
   spent: number
   recovered: number
   balance: number
   memo: string
   /** YYYY-MM-DD */
   date: string
-  source: 'web' | 'discord'
+  source: 'web' | 'discord' | 'csv'
   createdAt: string
 }
 
@@ -16,7 +16,7 @@ export type EntryInput = Pick<Entry, 'item' | 'spent' | 'recovered' | 'memo' | '
 
 export type Totals = { spent: number; recovered: number; balance: number }
 
-export type ItemTotals = Totals & { item: string; count: number }
+export type ItemTotals = Totals & { item: string | null; count: number }
 
 export type MonthlySummary = Totals & {
   /** YYYY-MM */

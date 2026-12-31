@@ -48,8 +48,8 @@ export const EntryForm = ({ date, items, initial, onSubmit, onCancel }: Props) =
     setIsSubmitting(true)
     try {
       await onSubmit(
-        { item: trimmedItem, spent: spentValue, recovered: recoveredValue, memo, date: entryDate },
-        { saveItem: saveItem && !isRegistered },
+        { item: !trimmedItem && initial?.item === null ? null : trimmedItem, spent: spentValue, recovered: recoveredValue, memo, date: entryDate },
+        { saveItem: saveItem && !isRegistered && trimmedItem.length <= 30 },
       )
       if (!initial) {
         setItem('')
@@ -70,8 +70,8 @@ export const EntryForm = ({ date, items, initial, onSubmit, onCancel }: Props) =
       <Field label="項目">
         <Input
           list={listId}
-          required
-          maxLength={30}
+          required={initial?.item !== null}
+          maxLength={initial?.source === 'csv' ? undefined : 30}
           value={item}
           placeholder="自由に入力、または下から選択"
           onChange={(e) => setItem(e.target.value)}
@@ -103,7 +103,7 @@ export const EntryForm = ({ date, items, initial, onSubmit, onCancel }: Props) =
         </div>
       )}
 
-      {trimmedItem && !isRegistered && (
+      {trimmedItem && trimmedItem.length <= 30 && !isRegistered && (
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" checked={saveItem} onChange={(e) => setSaveItem(e.target.checked)} />
           「{trimmedItem}」をよく使う項目に登録する

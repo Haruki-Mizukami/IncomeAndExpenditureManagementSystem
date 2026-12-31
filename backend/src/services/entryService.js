@@ -20,10 +20,13 @@ export const toEntry = (row) => ({
 })
 
 /** 項目名を検証・正規化する */
-export const parseItemName = (value) => {
+export const parseItemName = (value, maxLength = MAX_ITEM_LENGTH) => {
   const name = String(value ?? '').trim()
-  if (!name || name.length > MAX_ITEM_LENGTH) {
-    throw validationError(`item is required (max ${MAX_ITEM_LENGTH} chars)`)
+  if (!name) {
+    throw validationError('item is required')
+  }
+  if (name.length > maxLength) {
+    throw validationError(`item must be at most ${maxLength} characters`)
   }
   return name
 }
@@ -40,8 +43,10 @@ const parseAmount = (value, field) => {
  * 入力値を検証・正規化する。不正なら VALIDATION_ERROR を投げる。
  * spent（使用金額）と recovered（回収金額）は 0 以上で、少なくとも一方は 1 以上。
  */
-export const parseEntryInput = (input = {}) => {
-  const item = parseItemName(input.item)
+export const parseEntryInput = (input = {}, { allowNullItem = false, allowLongItem = false } = {}) => {
+  const item = allowNullItem && input.item === null
+    ? null
+    : parseItemName(input.item, allowLongItem ? Infinity : MAX_ITEM_LENGTH)
   const spent = parseAmount(input.spent, 'spent')
   const recovered = parseAmount(input.recovered, 'recovered')
   if (spent === 0 && recovered === 0) {
@@ -80,8 +85,11 @@ export const getEntry = (userId, id) => {
 }
 
 export const updateEntry = (userId, id, input) => {
-  getEntry(userId, id) // 所有者チェック
-  const e = parseEntryInput(input)
+  const existing = getEntry(userId, id)
+  const e = parseEntryInput(input, {
+    allowNullItem: existing.item === null,
+    allowLongItem: existing.source === 'csv',
+  })
   getDb()
     .prepare(
       `UPDATE entries SET item = ?, spent = ?, recovered = ?, memo = ?, date = ?

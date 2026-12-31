@@ -182,7 +182,7 @@ const summaryReply = (user, monthOption) => {
       .slice(0, 15)
       .map(
         (i) =>
-          `**${i.item}**（${i.count} 回） 使用 ${formatYen(i.spent)} / 回収 ${formatYen(i.recovered)} → ${formatSignedYen(i.balance)}`,
+          `${i.item ? `**${i.item}**` : ''}（${i.count} 回） 使用 ${formatYen(i.spent)} / 回収 ${formatYen(i.recovered)} → ${formatSignedYen(i.balance)}`,
       )
       .join('\n') || '記録はありません'
 

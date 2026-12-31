@@ -63,7 +63,7 @@ export const renderTextCalendar = (month, daily) => {
 export const formatEntryLine = (entry) => {
   const memo = entry.memo ? ` — ${entry.memo}` : ''
   return (
-    `${entry.balance >= 0 ? '🟢' : '🔴'} ${entry.date} **${entry.item}** ` +
+    `${entry.balance >= 0 ? '🟢' : '🔴'} ${entry.date}${entry.item ? ` **${entry.item}**` : ''} ` +
     `使用 ${formatYen(entry.spent)} / 回収 ${formatYen(entry.recovered)} → ${formatSignedYen(entry.balance)}${memo}`
   )
 }

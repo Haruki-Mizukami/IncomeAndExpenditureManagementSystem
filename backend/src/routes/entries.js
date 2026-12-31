@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { authMiddleware } from '../middleware/auth.js'
+import { importCsv } from '../services/csvImportService.js'
 import {
   createEntry,
   deleteEntry,
@@ -29,6 +30,10 @@ entriesRouter.get('/summary', (req, res) => {
 
 entriesRouter.post('/', (req, res) => {
   res.status(201).json(createEntry(req.user.sub, req.body, 'web'))
+})
+
+entriesRouter.post('/import', (req, res) => {
+  res.json(importCsv(req.user.sub, req.body?.csv))
 })
 
 entriesRouter.put('/:id', (req, res) => {
